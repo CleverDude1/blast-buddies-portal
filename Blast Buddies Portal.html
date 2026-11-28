@@ -4,177 +4,336 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Blast Buddies Portal</title>
+<link rel="icon" href="images/icons/home.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#141414;--panel:#1b1b1b;--panel2:#242424;--text:#f2f2f2;--mute:#8a8a8a;--gold:#f0a91c;--gold2:#a8760d;--ink:#1a1204;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#141414;--panel:#1b1b1b;--panel2:#242424;--text:#f2f2f2;--mute:#8a8a8a;--gold:#f0a91c;--gold2:#a8760d;--ink:#1a1204;color-scheme:dark;
+  /* names the shared status / bot buttons (js/status.js, js/bots.js) expect */
+  --card:#1b1b1b;--line:#3a3a3a;--muted:#8a8a8a}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:'Oswald','Arial Narrow',Arial,sans-serif;min-height:100vh;
-background:radial-gradient(ellipse at 50% 30%,#5a2f3a 0%,#2a1a1a 45%,#141414 85%)}
+body{margin:0;color:var(--text);font-family:'Oswald','Arial Narrow',Arial,sans-serif;min-height:100vh;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  background:var(--bg) radial-gradient(ellipse at 50% 30%,#5a2f3a 0%,#2a1a1a 45%,#141414 85%) fixed}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-.top{display:flex;align-items:center;gap:8px;background:#0e0e0e;height:64px;padding:0 12px;overflow-x:auto}
-.top .tab{height:100%;display:flex;align-items:center;gap:8px;padding:0 22px;font-size:22px;letter-spacing:.5px;color:#ddd;white-space:nowrap}
+a{color:inherit}
+
+/* ---- top bar ---- */
+.top{position:relative;z-index:40;display:flex;align-items:center;gap:8px;background:#0e0e0e;min-height:64px;padding:0 12px;flex-wrap:wrap}
+.tabs-scroll{display:flex;height:64px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.tabs-scroll::-webkit-scrollbar{display:none}
+.top .tab{height:100%;display:flex;align-items:center;gap:8px;padding:0 20px;font-size:21px;letter-spacing:.5px;color:#ddd;white-space:nowrap;text-decoration:none}
+.top .tab:hover{background:#1a1a1a}
 .top .tab.on{background:linear-gradient(#3a2c0c,#2a2008);color:var(--gold);border-bottom:4px solid var(--gold)}
 .spacer{flex:1}
-.stat{display:flex;align-items:center;gap:8px;font-size:22px;white-space:nowrap}
-.dot{width:22px;height:22px;border-radius:50%;background:var(--gold);display:inline-block}
-.lvl{min-width:200px}
-.lvl small{background:var(--gold);color:var(--ink);padding:1px 8px;font-size:13px;font-weight:600}
+.pill{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 14px;background:var(--panel2);border:1px solid #3a3a3a;color:var(--text);font-size:16px;letter-spacing:.3px;text-decoration:none;white-space:nowrap}
+.pill:hover{background:#2f2f2f}
+.me-stat{display:flex;align-items:center;gap:10px;min-width:180px;font-size:17px}
+.me-stat[hidden]{display:none}
+.me-stat small{background:var(--gold);color:var(--ink);padding:1px 8px;font-size:13px;font-weight:600}
+.me-stat .nm{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{height:8px;background:#333;margin-top:4px}.bar i{display:block;height:100%;background:var(--gold);width:0;transition:width .3s}
+
+/* "all pages" menu */
+.menu{position:absolute;left:0;right:0;top:100%;background:#0e0e0ef2;border-top:1px solid #2a2a2a;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;max-height:70vh;overflow:auto}
+.menu[hidden]{display:none}
+.menu a{display:flex;align-items:center;gap:10px;background:var(--panel2);padding:11px 12px;text-decoration:none;font-size:18px;text-transform:uppercase}
+.menu a:hover{background:#2f2f2f;color:var(--gold)}
+.menu img{width:24px;height:24px;object-fit:contain}
+.menu .grp{grid-column:1/-1;color:var(--gold);font-size:15px;letter-spacing:1px;margin-top:6px}
+
+/* ---- layout ---- */
 .wrap{display:grid;grid-template-columns:minmax(260px,430px) 1fr minmax(280px,420px);gap:14px;padding:16px;max-width:1500px;margin:0 auto}
 .card{background:rgba(20,20,20,.9);padding:14px 18px}
 .label{color:var(--gold);font-size:22px;font-weight:400}
 .big{font-size:32px;font-weight:600;text-transform:uppercase}
-.left{display:flex;flex-direction:column;gap:12px}
+.sub{color:var(--mute);font-size:17px;margin-top:4px}
+.left,.right{display:flex;flex-direction:column;gap:12px}
 .spawn{display:flex;align-items:center;gap:22px;background:linear-gradient(#c58a14,#9a6a0c);color:var(--ink);padding:26px 24px;text-align:left;width:100%;text-decoration:none;transition:filter .15s}
 .spawn:hover{filter:brightness(1.12)}
 .spawn svg{width:56px;height:56px;fill:var(--ink)}
 .spawn b{display:block;font-size:52px;line-height:1;font-weight:700}
 .spawn span{font-size:26px;opacity:.7}
-.row{display:flex;gap:6px;margin-top:8px}
-.opt{flex:1;padding:12px 6px;background:var(--panel2);font-size:19px;text-transform:uppercase;color:#ccc;text-align:center}
-.opt.on{background:linear-gradient(#3a2c0c,#2a2008);color:var(--gold);border-bottom:3px solid var(--gold)}
 .mini{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
-.mini button{background:var(--panel);padding:16px;font-size:19px;text-transform:uppercase;text-align:left}
-.mini button:hover,.opt:hover{background:#2f2f2f}
-.stage{display:flex;align-items:center;justify-content:center;min-height:420px}
+.mini a{background:var(--panel);padding:16px;font-size:19px;text-transform:uppercase;text-align:left;text-decoration:none}
+.mini a:hover{background:#2f2f2f;color:var(--gold)}
+.stage{display:flex;align-items:center;justify-content:center;min-height:420px;text-align:center}
 .hero{font-size:min(30vw,260px);filter:drop-shadow(0 20px 30px #000a);animation:bob 3s ease-in-out infinite;user-select:none}
+.stage p{margin:6px 0 0;font-size:26px;letter-spacing:3px;color:#ffffffb0}
 @keyframes bob{50%{transform:translateY(-12px) rotate(2deg)}}
-.right{display:flex;flex-direction:column;gap:12px}
-.head{display:flex;justify-content:space-between;align-items:baseline}
-.head h2{margin:0;font-size:24px;font-weight:600}.head span{color:var(--mute);font-size:16px}
+@media(prefers-reduced-motion:reduce){.hero{animation:none}}
+
+/* ---- right column ---- */
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.head h2{margin:0;font-size:24px;font-weight:600}.head span{color:var(--mute);font-size:15px;text-align:right}
 .tabs{display:flex;margin:10px 0}
 .tabs button{flex:1;padding:8px;font-size:15px;background:var(--panel2);color:#aaa}
 .tabs .on{color:var(--gold);border-bottom:3px solid var(--gold);background:#2a2008}
-.q{padding:10px 0}.q .t{display:flex;justify-content:space-between;font-size:15px;color:var(--gold)}.q .t em{color:#fff;font-style:normal}
-.q .bar{height:12px;margin-top:8px}
-.buddy{display:flex;align-items:center;gap:10px;background:var(--panel2);padding:8px 10px;margin-top:6px}
-.buddy .av{font-size:26px}.buddy .nm{flex:1;font-size:18px;text-transform:uppercase}
-.buddy .ct{font-size:22px;min-width:38px;text-align:right;color:var(--gold)}
-.sm{width:34px;height:34px;background:#333;font-size:20px}.sm:hover{background:var(--gold);color:var(--ink)}
-.add{display:flex;gap:6px;margin-top:10px}
-.add input{flex:1;min-width:0;background:#0e0e0e;border:1px solid #444;color:var(--text);padding:9px;font:inherit}
-.add button{background:var(--gold);color:var(--ink);padding:0 16px;font-weight:600}
-.tot{display:flex;justify-content:space-between;font-size:20px;margin-top:12px;border-top:1px solid #333;padding-top:10px}
-.reset{color:var(--mute);font-size:14px;margin-top:8px;text-decoration:underline}
-.reward{background:linear-gradient(#262040,#4a2a78);display:flex;align-items:center;gap:14px;padding:14px;margin-top:10px;font-size:18px}
-@media(max-width:1000px){.wrap{grid-template-columns:1fr}.stage{min-height:220px}.hero{font-size:140px}}
+.row{display:flex;align-items:center;gap:10px;background:var(--panel2);padding:8px 10px;margin-top:6px}
+.row .rk{width:28px;text-align:center;color:var(--gold);font-size:20px}
+.row .nm{flex:1;min-width:0;font-size:18px;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .nm small{font-size:14px;opacity:.9}
+.row .ct{font-size:20px;color:var(--gold);white-space:nowrap}
+.row.gain .ct{color:#6fe58f}
+.more{display:block;margin-top:10px;color:var(--gold);font-size:16px;text-decoration:none}
+.more:hover{text-decoration:underline}
+.note{color:var(--mute);font-size:14px;margin-top:8px}
+.bigline{display:flex;gap:18px;margin:8px 0 2px}
+.bigline b{display:block;font-size:30px;color:#fff;line-height:1.1}.bigline span{color:var(--mute);font-size:14px}
+
+/* ---- player finder ---- */
+.find{position:relative;margin-top:10px}
+.find input{width:100%;background:#0e0e0e;border:1px solid #444;color:var(--text);padding:10px;font:inherit}
+.find ul{position:absolute;left:0;right:0;top:100%;z-index:20;margin:0;padding:0;list-style:none;background:#0e0e0e;border:1px solid #444;border-top:0;max-height:260px;overflow:auto}
+.find li{padding:9px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.find li:hover,.find li.hi{background:#2a2008;color:var(--gold)}
+.find ul[hidden]{display:none}
+.mine{margin-top:10px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:17px}
+.mine dt{color:var(--mute)}.mine dd{margin:0;text-align:right;font-weight:600}
+.mine-name{font-size:24px;font-weight:600;margin-top:12px}
+.clear{color:var(--mute);font-size:14px;margin-top:8px;text-decoration:underline}
+
+@media(max-width:1000px){.wrap{grid-template-columns:1fr}.stage{min-height:220px}.hero{font-size:140px}.top .tab{padding:0 14px;font-size:18px}}
 </style>
 </head>
 <body>
-<nav class="top">
-  <div class="tab on">▶ PLAY</div>
-  <div class="tab">LOADOUT</div>
-  <div class="tab">CHARACTER</div>
-  <div class="tab">STORE</div>
+
+<nav class="top topbar" id="top">
+  <div class="tabs-scroll">
+    <a class="tab on" href="portal-new.html">▶ PLAY</a>
+    <a class="tab" href="daily-rankings.html">RANKINGS</a>
+    <a class="tab" href="league.html">CLANS</a>
+    <a class="tab" href="compare.html">COMPARE</a>
+    <a class="tab" href="maps.html">MAPS</a>
+    <a class="tab" href="weapons.html">WEAPONS</a>
+    <button class="tab" id="menuBtn" aria-expanded="false" aria-controls="menu">☰ ALL PAGES</button>
+  </div>
   <div class="spacer"></div>
-  <div class="stat"><span class="dot"></span><span id="coins">0</span></div>
-  <div class="stat lvl"><div style="flex:1"><small id="lvl">LVL 1</small> <span id="xp" style="font-size:15px;color:var(--mute)"></span><div class="bar"><i id="xpbar"></i></div></div></div>
+  <div class="me-stat" id="meStat" hidden><span class="nm" id="meName"></span><div style="flex:1"><small id="meLvl">LVL 1</small><div class="bar"><i id="meBar"></i></div></div></div>
+  <div class="api-status" id="apiStatus"></div>
+  <div class="menu" id="menu" hidden></div>
 </nav>
 
 <main class="wrap">
   <section class="left">
-    <div class="card"><div class="label">MAP</div><div class="big">Blast Zone — Arena</div><div style="color:var(--mute);font-size:20px;margin-top:4px">◷ <span id="clock">03:08</span></div></div>
-    <a class="spawn" id="play" href="#" target="_blank" rel="noopener">
+    <div class="card"><div class="label">PLAYERS ONLINE</div><div class="big" id="online">--</div><div class="sub" id="onlineSub">Checking the servers...</div></div>
+    <a class="spawn" id="play" href="https://poki.com/en/g/blast-buddies" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg>
       <div><b>PLAY</b><span>GET INTO THE GAME</span></div>
     </a>
-    <div class="card"><div class="label">TEAM</div>
-      <div class="row" id="team"><button class="opt on">Red</button><button class="opt">Blue</button><button class="opt">Auto</button></div></div>
-    <div class="card"><div class="label">CLASS</div>
-      <div class="row" id="cls"><button class="opt">Bomber</button><button class="opt">Support</button><button class="opt on">Scout</button></div></div>
-    <div class="mini"><button>▮ Stats</button><button>✎ Feedback</button><button>⛨ Clans</button><button>▯ Mobile</button></div>
+    <div class="card"><div class="label">FIND YOUR PLAYER</div>
+      <div class="find"><input id="find" type="text" placeholder="Your in-game name" autocomplete="off" aria-label="Your in-game name"><ul id="findList" hidden></ul></div>
+      <div id="mine"></div></div>
+    <div class="mini">
+      <a href="statistics.html">▮ Statistics</a><a href="clan-performance.html">⛨ Clan Performance</a>
+      <a href="updates.html">✎ Updates</a><a href="https://discord.gg/7QWQKTzUDH" target="_blank" rel="noopener">▯ Discord</a>
+    </div>
   </section>
 
-  <section class="stage"><div class="hero">💣</div></section>
+  <section class="stage"><div><div class="hero">💣</div><p>BLAST BUDDIES TRACKER</p></div></section>
 
   <aside class="right">
     <div class="card">
-      <div class="head"><h2>BLAST BUDDIES</h2><span id="resets"></span></div>
-      <div class="tabs"><button class="on" data-t="buddies">BUDDIES</button><button data-t="goals">GOALS</button></div>
-      <div id="p-buddies">
-        <div id="list"></div>
-        <div class="add"><input id="newName" maxlength="20" placeholder="Add a buddy…"><button id="addBtn">ADD</button></div>
-        <div class="tot"><span>TOTAL BLASTS</span><b id="total">0</b></div>
-      </div>
-      <div id="p-goals" hidden></div>
-      <button class="reset" id="reset">Reset tracker</button>
+      <div class="head"><h2>LEADERBOARD</h2><span id="lbWhen"></span></div>
+      <div class="tabs" id="lbTabs"><button class="on" data-lb="daily">DAILY</button><button data-lb="weekly">WEEKLY</button><button data-lb="ranked">RANKED</button><button data-lb="clans">CLANS</button></div>
+      <div id="lbList"><p class="note">Loading...</p></div>
+      <a class="more" id="lbMore" href="daily-rankings.html">Full rankings →</a>
+      <div class="note" id="lbNote"></div>
     </div>
-    <div class="card" style="display:flex;justify-content:space-between;font-size:18px"><span>CASH BONUS <small style="color:var(--gold)">+10% CASH</small></span><span>INVITE FRIENDS <small style="color:var(--gold)">+5% / FRIEND</small></span></div>
-    <div class="card"><div class="head"><h2 style="font-size:20px">DAILY REWARD</h2><span>DAY <b id="day">1</b></span></div>
-      <div style="color:var(--mute);margin-top:6px">Reach your blast goal to claim</div>
-      <div class="bar" style="height:10px;margin-top:10px"><i id="dailybar"></i></div></div>
+    <div class="card">
+      <div class="head"><h2>PAST HOUR</h2><span id="phWhen"></span></div>
+      <div id="ph"><p class="note">Loading...</p></div>
+      <a class="more" href="past-hour.html?board=day">Full report →</a>
+    </div>
   </aside>
 </main>
 
+<script src="js/level.js"></script>   <!-- xpToLevel() and MAX_LEVEL -->
 <script>
-// ===== CONFIG: set this to your game's link =====
-const GAME_URL = "https://www.roblox.com/games/YOUR_GAME_ID";
-// ================================================
-const KEY = "blastBuddiesTracker.v1";
-const AVATARS = ["💥","🧨","🚀","🎆","🔥","⚡"];
-const GOALS = [
-  {t:"Blast 10 times", n:10, xp:250},
-  {t:"Blast 25 times", n:25, xp:250},
-  {t:"Blast 50 times", n:50, xp:500},
-  {t:"Team up with 3 buddies", n:3, xp:250, buddies:true}
-];
-let S = {buddies:[{n:"Buddy 1",b:0}], day:1};
-try { const r = localStorage.getItem(KEY); if (r) S = JSON.parse(r); } catch(e) {}
-const $ = id => document.getElementById(id);
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
-const total = () => S.buddies.reduce((a,x)=>a+x.b,0);
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = n => Number(n ?? 0).toLocaleString('en-US');
+  const short = n => { const a = Math.abs(n); return a >= 1e6 ? (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : a >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(n)); };
 
-function render(){
-  const t = total(), xp = t*20, lvl = Math.floor(xp/500)+1, into = xp%500;
-  $("coins").textContent = (t*15).toLocaleString();
-  $("lvl").textContent = "LVL " + lvl;
-  $("xp").textContent = into + " / 500";
-  $("xpbar").style.width = (into/500*100)+"%";
-  $("total").textContent = t;
-  $("day").textContent = S.day;
-  $("dailybar").style.width = Math.min(100,t/50*100)+"%";
-  const list = $("list"); list.innerHTML = "";
-  S.buddies.forEach((b,i)=>{
-    const d = document.createElement("div"); d.className="buddy";
-    d.innerHTML = '<span class="av">'+AVATARS[i%AVATARS.length]+'</span><span class="nm"></span><button class="sm" data-a="-">−</button><span class="ct">'+b.b+'</span><button class="sm" data-a="+">+</button><button class="sm" data-a="x">×</button>';
-    d.querySelector(".nm").textContent = b.n;
-    d.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{
-      if(btn.dataset.a==="+") b.b++;
-      else if(btn.dataset.a==="-") b.b=Math.max(0,b.b-1);
-      else S.buddies.splice(i,1);
-      save(); render();
+  // Keep in sync with NAV in js/layout.js (this page does not load layout.js: it has its own look).
+  // If you rename this file to portal.html or index.html, change 'portal-new.html' here and in the PLAY tab above.
+  const PAGES = [
+    ['home','Home','portal-new.html'], ['daily','Rankings','daily-rankings.html'], ['league','Clan League','league.html'], ['podium','Podium','podium.html'],
+    ['compare','Compare','compare.html'], ['player-updates','Player Updates','player-updates.html'], ['clan-updates','Clan Updates','clan-updates.html'],
+    ['player-database','Player Database','players.html'], ['vehicles','Vehicles','Vehicles.html'], ['maps','Maps','maps.html'], ['weapons','Weapons','weapons.html'],
+    ['abilities','Abilities','abilities.html'], ['xp','XP Calculator','xp.html'], ['vote','Community Vote','vote.html'], ['updates','Updates','updates.html'],
+    ['skin','Skin Lab','skin-lab.html'], ['extensions','Extensions','extension.html'],
+    ['#','Analytics'], ['statistics','Statistics','statistics.html'], ['activity','Player Activity','player-activity.html'],
+    ['performance','Player Performance','performance.html'], ['clan-performance','Clan Performance','clan-performance.html'],
+    ['#','Site'], ['about','About','about.html'], ['api','API','api.html']
+  ];
+  // Clan color number -> CSS color (same list as the Rankings page)
+  const CLAN_COLORS = { 0:'#ff4d4d',1:'#ff9a2e',3:'#d4a017',6:'#4dff6a',7:'#2f9e44',9:'#1fa3a3',11:'#4d6bff',13:'#4f74d8',16:'#b86bff',18:'#ff5c8a',23:'#ffd84d',26:'#8ff7ff',27:'#4df0ff',30:'#ff7ac8' };
+  const tagHtml = (tag, color) => tag ? ` <small style="color:${CLAN_COLORS[color] || '#fff'}">[${esc(tag)}]</small>` : '';
+
+  // ---------- all-pages menu ----------
+  const PH = "this.onerror=null;this.src='images/placeholder.png'";
+  $('menu').innerHTML = PAGES.map(([id, label, href]) => id === '#' ? `<div class="grp">${esc(label.toUpperCase())}</div>`
+    : `<a href="${href}"><img src="images/icons/${id}.png" alt="" onerror="${PH}">${esc(label)}</a>`).join('');
+  $('menuBtn').onclick = e => { e.stopPropagation(); const open = $('menu').hidden; $('menu').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open)); };
+  document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('#menu')) { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); } });
+
+  // ---------- data ----------
+  async function getJson(url, ms = 10000) {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), ms);
+    try { const r = await fetch(url, { signal: ctrl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+    finally { clearTimeout(timer); }
+  }
+  function findList(d, idKey, depth = 0) {
+    if (Array.isArray(d)) return d;
+    if (!d || typeof d !== 'object' || depth > 3) return [];
+    for (const v of Object.values(d)) if (Array.isArray(v) && v.length && typeof v[0] === 'object' && idKey in v[0]) return v;
+    for (const v of Object.values(d)) { const f = findList(v, idKey, depth + 1); if (f.length) return f; }
+    return [];
+  }
+  const listOf = v => Array.isArray(v) ? v : (Array.isArray(v?.top) ? v.top : []);
+
+  // the main API (api/board-new.js), with the old API (api/board.js through the old addresses) as the backup
+  async function loadBoards() {
+    try {
+      const b = await getJson('/api/board-new');
+      const out = { daily: listOf(b.leaderboards?.daily), weekly: listOf(b.leaderboards?.weekly), ranked: listOf(b.ranked?.current),
+        clans: listOf(b.clans), season: b.ranked?.current?.season, failed: b.metadata?.failed || [], backup: false };
+      if (out.daily.length || out.weekly.length || out.ranked.length || out.clans.length) return out;
+      throw new Error('empty');
+    } catch (e) {
+      const [wk, rk, cl] = await Promise.allSettled([getJson('/api/leaderboard-week'), getJson('/api/leaderboard-ranked'), getJson('/api/clan')]);
+      const out = { daily: [], weekly: [], ranked: [], clans: [], failed: [], backup: true };
+      if (wk.status === 'fulfilled') { out.weekly = findList(wk.value.data, 'playerId'); if (wk.value.daily?.success) out.daily = findList(wk.value.daily.data, 'playerId'); }
+      if (rk.status === 'fulfilled') { out.ranked = findList(rk.value.data, 'playerId'); out.season = rk.value.season; }
+      if (cl.status === 'fulfilled') out.clans = findList(cl.value.data, 'clanId').slice().sort((a, b) => (b.kills || 0) - (a.kills || 0));
+      if (!(out.daily.length || out.weekly.length || out.ranked.length || out.clans.length)) throw new Error('no data');
+      return out;
+    }
+  }
+
+  // ---------- leaderboard card ----------
+  let boards = null, lbTab = 'daily';
+  const LB = {
+    daily:  { label: 'kills today',   more: 'daily-rankings.html#daily',  val: p => fmt(p.kills) },
+    weekly: { label: 'kills this week', more: 'daily-rankings.html#weekly', val: p => fmt(p.kills) },
+    ranked: { label: 'trophies',      more: 'daily-rankings.html',        val: p => fmt(p.trophies) },
+    clans:  { label: 'kills this month', more: 'daily-rankings.html#clans', val: c => fmt(c.kills) },
+  };
+  function untilReset() {                         // the daily board resets at 00:00 UTC
+    const n = new Date(), m = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1), s = Math.floor((m - n) / 1000);
+    return `Resets in ${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`;
+  }
+  function drawLb() {
+    document.querySelectorAll('#lbTabs button').forEach(b => b.classList.toggle('on', b.dataset.lb === lbTab));
+    $('lbMore').href = LB[lbTab].more;
+    $('lbWhen').textContent = lbTab === 'daily' ? untilReset() : (lbTab === 'ranked' && boards?.season ? `Season ${boards.season}` : '');
+    if (!boards) return;
+    const rows = boards[lbTab].slice(0, 8);
+    $('lbList').innerHTML = rows.length ? rows.map((p, i) => `<div class="row"><span class="rk">${i + 1}</span>
+        <span class="nm">${esc(p.name)}${lbTab === 'clans' ? tagHtml(p.tag, p.color) : tagHtml(p.clanTag, p.clanColor)}</span><span class="ct" title="${LB[lbTab].label}">${LB[lbTab].val(p)}</span></div>`).join('')
+      : `<p class="note">${boards.backup ? 'Not available from the backup API right now.' : 'This board is not available right now.'}</p>`;
+    $('lbNote').textContent = boards.backup ? 'Backup API in use: the main API did not respond.' : (boards.failed.length ? `Not available right now: ${boards.failed.join(', ')}.` : '');
+  }
+  $('lbTabs').addEventListener('click', e => { const b = e.target.closest('[data-lb]'); if (b) { lbTab = b.dataset.lb; drawLb(); } });
+  setInterval(() => { if (lbTab === 'daily' && !document.hidden) drawLb(); }, 30000);
+
+  // ---------- find your player ----------
+  const SAVE_KEY = 'bbPortalPlayer';
+  let index = new Map(), saved = null, matches = [], hi = 0;
+  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  function buildIndex() {
+    index = new Map();
+    const add = (rows, key) => rows.forEach((p, i) => {
+      if (!p || !p.playerId) return;
+      const e = index.get(p.playerId) || { id: p.playerId };
+      e.name = p.name ?? e.name; e.tag = p.clanTag ?? e.tag; e.color = p.clanColor ?? e.color;
+      if (p.totalXp != null) e.totalXp = p.totalXp; if (p.level != null && e.level == null) e.level = p.level;
+      e[key] = { rank: p.rank ?? i + 1, kills: p.kills, trophies: p.trophies };
+      index.set(p.playerId, e);
     });
-    list.appendChild(d);
+    add(boards.ranked, 'ranked'); add(boards.weekly, 'weekly'); add(boards.daily, 'daily');
+  }
+  const levelOf = e => (e.totalXp != null && typeof xpToLevel === 'function') ? xpToLevel(e.totalXp) : (e.level ?? null);
+  function drawMe() {
+    const e = saved && (index.get(saved.id) || { id: saved.id, name: saved.name });
+    if (!e) { $('mine').innerHTML = ''; $('meStat').hidden = true; return; }
+    const lvl = levelOf(e), max = typeof MAX_LEVEL !== 'undefined' ? MAX_LEVEL : null;
+    const line = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+    $('mine').innerHTML = `<div class="mine-name">${esc(e.name)}${tagHtml(e.tag, e.color)}</div><dl class="mine">`
+      + line('Level', lvl != null ? lvl + (max ? ` / ${max}` : '') : '')
+      + line('Today', e.daily ? `${fmt(e.daily.kills)} kills · #${e.daily.rank}` : '')
+      + line('This week', e.weekly ? `${fmt(e.weekly.kills)} kills · #${e.weekly.rank}` : '')
+      + line('Ranked', e.ranked ? `${fmt(e.ranked.trophies)} trophies · #${e.ranked.rank}` : '')
+      + `</dl>` + (!e.daily && !e.weekly && !e.ranked ? '<div class="note">Not on today\'s top boards, so there are no live numbers to show.</div>' : '')
+      + `<button class="clear" id="clearMe">Not you? Clear</button>`;
+    $('clearMe').onclick = () => { saved = null; try { localStorage.removeItem(SAVE_KEY); } catch (x) {} drawMe(); };
+    $('meStat').hidden = false; $('meName').textContent = e.name;
+    $('meLvl').textContent = lvl != null ? 'LVL ' + lvl : 'LVL ?';
+    $('meBar').style.width = lvl != null && max ? Math.min(100, lvl / max * 100) + '%' : '0%';
+  }
+  function pick(id) {
+    const e = index.get(id); if (!e) return;
+    saved = { id: e.id, name: e.name }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); } catch (x) {}
+    $('find').value = ''; $('findList').hidden = true; drawMe();
+  }
+  function showMatches() {
+    const q = $('find').value.trim().toLowerCase();
+    matches = !q ? [] : [...index.values()].filter(e => String(e.name || '').toLowerCase().includes(q)).slice(0, 7); hi = 0;
+    $('findList').innerHTML = matches.map((e, i) => `<li data-id="${esc(e.id)}" class="${i === 0 ? 'hi' : ''}"><span>${esc(e.name)}${tagHtml(e.tag, e.color)}</span><small>${e.ranked ? '#' + e.ranked.rank : ''}</small></li>`).join('');
+    $('findList').hidden = !matches.length;
+  }
+  $('find').addEventListener('input', showMatches);
+  $('find').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hi = (hi + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % (matches.length || 1); [...$('findList').children].forEach((li, i) => li.classList.toggle('hi', i === hi)); }
+    else if (e.key === 'Enter' && matches[hi]) pick(matches[hi].id);
+    else if (e.key === 'Escape') $('findList').hidden = true;
   });
-  $("p-goals").innerHTML = GOALS.map(g=>{
-    const v = Math.min(g.n, g.buddies ? S.buddies.length : t);
-    return '<div class="q"><div class="t"><span>'+g.t+' <em>+'+g.xp+' XP</em></span><em>'+v+' / '+g.n+'</em></div><div class="bar"><i style="width:'+(v/g.n*100)+'%"></i></div></div>';
-  }).join('') + '<div class="reward"><span style="font-size:34px">🎁</span><div>CLICK TO VIEW REWARDS<br><b>FREE TRACK COMPLETE</b></div></div>';
-}
+  $('findList').addEventListener('mousedown', e => { const li = e.target.closest('[data-id]'); if (li) { e.preventDefault(); pick(li.dataset.id); } });
+  document.addEventListener('click', e => { if (!e.target.closest('.find')) $('findList').hidden = true; });
+  $('find').placeholder = 'Your in-game name (top players only)';
 
-$("addBtn").onclick = () => {
-  const v = $("newName").value.trim(); if(!v) return;
-  S.buddies.push({n:v,b:0}); $("newName").value=""; save(); render();
-};
-$("newName").onkeydown = e => { if(e.key==="Enter") $("addBtn").click(); };
-$("reset").onclick = () => { if(confirm("Reset all Blast Buddies data?")){ S={buddies:[{n:"Buddy 1",b:0}],day:1}; save(); render(); } };
-document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
-  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
-  $("p-buddies").hidden = b.dataset.t!=="buddies"; $("p-goals").hidden = b.dataset.t!=="goals";
-});
-["team","cls"].forEach(id=>$(id).querySelectorAll(".opt").forEach(o=>o.onclick=()=>{
-  $(id).querySelectorAll(".opt").forEach(x=>x.classList.toggle("on",x===o));
-}));
-$("play").href = GAME_URL;
+  // ---------- players online (from the rooms API) ----------
+  async function loadOnline() {
+    try {
+      const d = await getJson('/api/rooms');
+      let humans = 0, rooms = 0, ok = 0; const per = [];
+      for (const [key, label] of [['na', 'NA'], ['eu', 'EU'], ['as', 'AS']]) {
+        const r = d.regions && d.regions[key], list = r && r.success && Array.isArray(r.data) ? r.data : null;
+        if (!list) continue; ok++;
+        let h = 0; for (const room of list) { const max = Number(room.maxPlayers) || 0; h += Math.min(Math.max(Number(room.players) || 0, 0), max); rooms++; }
+        humans += h; per.push(`${label} ${fmt(h)}`);
+      }
+      if (!ok) throw new Error('no regions');
+      $('online').textContent = fmt(humans);
+      $('onlineSub').textContent = `${per.join(' · ')} · ${fmt(rooms)} rooms (bots not counted)`;
+    } catch (e) { $('online').textContent = '--'; $('onlineSub').textContent = 'The server list is not available right now.'; }
+  }
 
-// resets countdown (to local midnight)
-setInterval(()=>{
-  const n=new Date(), m=new Date(n); m.setHours(24,0,0,0);
-  const s=Math.floor((m-n)/1000), h=Math.floor(s/3600), mi=Math.floor(s%3600/60);
-  $("resets").textContent = "Resets in "+h+"h "+mi+"m";
-},1000);
-render();
+  // ---------- past hour (daily board gains) ----------
+  async function loadPastHour() {
+    try {
+      const d = await getJson('/api/hourly?mode=summary&span=hour'), b = d.boards && d.boards.day;
+      if (!b || !b.ok) { $('ph').innerHTML = '<p class="note">No hourly data yet.</p>'; return; }
+      const top = (b.all || []).filter(x => x.gain > 0).sort((p, q) => q.gain - p.gain).slice(0, 3);
+      $('phWhen').textContent = b.elapsedMin ? `last ${b.elapsedMin >= 50 && b.elapsedMin <= 70 ? '1h' : b.elapsedMin + 'm'}` : '';
+      $('ph').innerHTML = `<div class="bigline"><div><b>+${short(b.totalGain)}</b><span>kills gained</span></div><div><b>${b.moved}</b><span>position changes</span></div></div>`
+        + (top.map(x => `<div class="row gain"><span class="nm">${esc(x.name)}${tagHtml(x.tag, x.color)}</span><span class="ct">+${short(x.gain)}</span></div>`).join('') || '<p class="note">Nobody gained.</p>');
+    } catch (e) { $('ph').innerHTML = '<p class="note">The hourly report is not available right now.</p>'; }
+  }
+
+  // ---------- start ----------
+  drawLb(); loadOnline(); loadPastHour();
+  loadBoards().then(b => { boards = b; buildIndex(); drawLb(); drawMe(); })
+    .catch(() => { $('lbList').innerHTML = '<p class="note">The leaderboards could not be loaded. Try again in a few minutes.</p>'; drawMe(); });
+  setInterval(() => { if (!document.hidden) loadOnline(); }, 60000);
+})();
 </script>
+<!-- live status buttons in the top bar: API (js/status.js) and bot share per region (js/bots.js) -->
+<script src="js/status.js"></script>
+<script src="js/bots.js"></script>
 </body>
 </html>
