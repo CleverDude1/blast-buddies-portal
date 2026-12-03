@@ -34,6 +34,8 @@
 .ws-table td{text-align:right;padding:4px 8px;border-top:1px solid var(--line)}
 .ws-table th:first-child,.ws-table td:first-child{text-align:left}
 .ws-note{font-size:12px;color:var(--muted);margin:0 0 8px}
+.ws-fx{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.6;color:var(--muted)}
+.ws-fx b{color:var(--text,#fff)}
 </style>
 </head>
 <body data-page="weapons">
@@ -63,7 +65,7 @@
 // Names must match the image file names in images/weapons (e.g. images/weapons/Assault.png)
 const IMG_EXT = 'png';
 const WEAPONS = [
-  ['Primary',   ['Assault','Bow','Burst','Lmg','MAC-10','Shotgun','Sniper','Thompson','UMP-45']],
+  ['Primary',   ['Assault','Bow','Burst','Lmg','MAC-10','RocketLauncher','Shotgun','Sniper','Thompson','UMP-45']],
   ['Secondary', ['Energy','Flare','Pistol','RayGun','Revolver','Snare','Knife']],
   ['Grenades',  ['BlackHole','Flashbang','Frag','Inferno','Shockwave','Smoke','Storm','Updraft','Warp']]
 ];
@@ -76,7 +78,8 @@ const API_POP = '/api/stats?mode=weapons';         // main weapon of the top-50 
 const CAT_KEY = { Primary: 'primary', Secondary: 'secondary', Grenades: 'grenades' };
 const BOARD_LABEL = { day: 'Daily', week: 'Weekly', ranked: 'Ranked' };
 // topWeaponId -> image name. Comes from js/weapon-names.js; the built-in copy keeps names working if that script is missing.
-const WEAPON_NAMES = window.BB_WEAPONS || { 1: 'Assault', 2: 'Burst', 3: 'Shotgun', 4: 'MAC-10', 5: 'Lmg', 6: 'Sniper', 7: 'Pistol', 8: 'Revolver', 9: 'RayGun', 10: 'Energy', 11: 'UMP-45', 12: 'Thompson', 13: 'Flare', 14: 'Snare', 15: 'Bow', 101: 'Knife' };
+// 16 (Rocket Launcher) is added here in case weapon-names.js does not list it yet.
+const WEAPON_NAMES = Object.assign({ 16: 'RocketLauncher' }, window.BB_WEAPONS || { 1: 'Assault', 2: 'Burst', 3: 'Shotgun', 4: 'MAC-10', 5: 'Lmg', 6: 'Sniper', 7: 'Pistol', 8: 'Revolver', 9: 'RayGun', 10: 'Energy', 11: 'UMP-45', 12: 'Thompson', 13: 'Flare', 14: 'Snare', 15: 'Bow', 101: 'Knife' });
 const STATS = window.BB_WEAPON_STATS || {};
 let tiers = {}, pop = null;                        // tiers['Primary/Assault'] = { tier, avg };  pop = { counts, total, top }
 
@@ -84,7 +87,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const wImg = n => `images/weapons/${n}.${IMG_EXT}`;
 const wName = id => WEAPON_NAMES[id] || 'Weapon ' + id;
-const wLabel = n => STATS[n]?.name || n;           // in-game name (SMG, Spectre, Tommy ...) for display
+const wLabel = n => STATS[n]?.name || n;   // in-game name (SMG, Spectre, Tommy ...) for display
 const wImgById = id => wImg(WEAPON_NAMES[id] || id);
 const fallback = `this.onerror=null;this.src='images/placeholder.png'`;
 
@@ -152,20 +155,36 @@ fetch(API_POP).then(r => r.json()).then(d => { if (d.guns) { pop = popMap(d.guns
 
 // ---------- catalog stats (offline) ----------
 const num = x => String(+Number(x).toFixed(2));
+function killShots(s) {                            // shots needed to kill a 100 HP player at the closest range (every shot / pellet hits)
+  const d = s.ranges[0][1] * (s.pellets || 1);
+  return { body: Math.ceil(100 / d), head: Math.ceil(100 / (d * s.crit)) };
+}
+function effectsHtml(s) {
+  const fx = [];
+  if (s.dot) fx.push(`<b>Burn:</b> ${num(s.dot.tickDamage)} damage every ${num(s.dot.tickInterval)} s for ${num(s.dot.duration)} s`);
+  if (s.slow) fx.push(`<b>Slow:</b> target movement ×${num(s.slow.multiplier)} for ${num(s.slow.duration)} s`);
+  if (s.charge) fx.push(`<b>Draw:</b> ${num(s.charge.duration)} s to draw; holding the draw up to ${num(s.charge.damageHoldDuration)} s gives ×${num(s.charge.damageMultiplier)} damage`);
+  if (s.projectile) fx.push(`<b>Rocket:</b> speed ${num(s.projectile.speed)}, blast radius ${num(s.projectile.radius)}, ${num(s.projectile.vehicleDamage)} damage to vehicles`);
+  return fx.length ? `<ul class="ws-fx">${fx.map(f => `<li>${f}</li>`).join('')}</ul>` : '';
+}
 function statsHtml(s) {
   const stars = '★'.repeat(s.rarity + 1) + '☆'.repeat(Math.max(0, 3 - s.rarity));
+  const k = killShots(s);
+  const rate = num(s.fireRate) + (s.burst ? ` bursts/s (${s.burst} shots)` : ' /s');
   const grid = [
     ['Category', s.category], ['Rarity', `<span title="Rarity ${s.rarity} of 3">${stars}</span>`],
     ['Magazine', s.mag + (s.pellets ? ` (${s.pellets} pellets/shot)` : '')],
-    ['Reload', s.reload ? num(s.reload) + ' s' : 'None'], ['Fire rate', num(s.fireRate) + ' /s'],
+    ['Spare ammo', s.reserve ? s.reserve : 'None'],
+    ['Reload', s.reload ? num(s.reload) + ' s' : 'None'], ['Fire rate', rate],
     ['Movement', '×' + num(s.movement)], ['Scope', s.scope ? 'Yes' : 'No'],
-    ['Headshot', '×' + num(s.crit)], ['Limb shot', '×' + num(s.limb)]
-  ].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
+    ['Headshot', '×' + num(s.crit)], ['Limb shot', '×' + num(s.limb)],
+    ['Shots to kill (close)', `${k.body} body<br>${k.head} head`]
+  ].map(([a, v]) => `<div>${a}<b>${v}</b></div>`).join('');
   const rows = s.ranges.map(([dist, dmg]) =>
     `<tr><td>${dist >= 10000 ? 'Any distance' : 'Up to ' + dist}</td><td>${num(dmg)}</td><td>${num(dmg * s.crit)}</td><td>${num(dmg * s.limb)}</td></tr>`).join('');
-  return `<div class="ws-grid">${grid}</div>
+  return `<div class="ws-grid">${grid}</div>${effectsHtml(s)}
     <table class="ws-table"><tr><th>Range</th><th>Body</th><th>Headshot</th><th>Limb</th></tr>${rows}</table>
-    <p class="ws-note">Damage per hit${s.pellets ? ' (per pellet)' : ''}; it drops as the target gets further away.</p>`;
+    <p class="ws-note">Damage per hit${s.pellets ? ' (per pellet)' : ''}; it drops as the target gets further away. Shots to kill assumes 100 health and that every shot${s.pellets ? ' and pellet' : ''} lands.</p>`;
 }
 
 // ---------- details popup ----------
