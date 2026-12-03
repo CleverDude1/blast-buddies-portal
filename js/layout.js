@@ -4,29 +4,46 @@ const CONFIG = {
   currentSeason: 3,                                // change this number each season
   discordInvite: 'https://discord.gg/7QWQKTzUDH', // put your invite link here
   gameUrl: 'https://poki.com/en/g/blast-buddies', // the logo links here
+  groupHome: true,                                 // true = the Home page buttons are grouped under the same headings as the sidebar; false = one flat list
   languages: [['en','English'],['es','Español'],['fr','Français'],['de','Deutsch'],['pt','Português']]
 };
 // Daily, weekly, ranked seasons, clans and clan history all live on ONE page (daily-rankings.html), so the
 // pages share a single API request. Its id stays 'daily' (the page's data-page) so the icon and highlight keep working.
 // An entry with id '#' is not a page: it is a section heading in the sidebar (everything below it belongs to that section).
+// To add a page: add a line under the right heading. The id must match the page's data-page and the icon file images/icons/<id>.png.
+// New icons needed for the newest pages: images/icons/modes.png, perks.png and ranked.png (until they exist the placeholder is shown).
 const NAV = [
   ['home','Home','index.html'],
+
+  ['#','Leaderboards'],
   ['daily','Rankings','daily-rankings.html'],
   ['league','Clan League','league.html'],
   ['podium','Podium','podium.html'],
+
+  ['#','Players & Clans'],
   ['compare','Compare','compare.html'],
   ['player-updates','Player Updates','player-updates.html'],
   ['clan-updates','Clan Updates','clan-updates.html'],
   ['player-database','Player Database','players.html'],
-  ['vehicles','Vehicles','Vehicles.html'],
-  ['maps','Maps','maps.html'],
+
+  ['#','Game Guide'],
   ['weapons','Weapons','weapons.html'],
   ['abilities','Abilities','abilities.html'],
+  ['perks','Perks','perks.html'],
+  ['vehicles','Vehicles','Vehicles.html'],
+  ['maps','Maps','maps.html'],
+  ['modes','Game Modes','modes.html'],
+  ['ranked','Ranked','ranked.html'],
+
+  ['#','Tools'],
   ['xp','XP Calculator','xp.html'],
-  ['vote','Community Vote','vote.html'],
-  ['updates','Updates','updates.html'],
   ['skin','Skin Lab','skin-lab.html'],
   ['extensions','Extensions','extension.html'],
+
+  ['#','Community'],
+  ['vote','Community Vote','vote.html'],
+  ['updates','Updates','updates.html'],
+
   ['#','Analytics'],
   ['statistics','Statistics','statistics.html'],
   ['activity','Player Activity','player-activity.html'],
@@ -86,10 +103,13 @@ lang.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
 });
 try { const s = localStorage.getItem('lang'); if (s) setFlag(s); } catch (e) {}
 
-// Home page grid reuses the same buttons as the sidebar (section headings are skipped)
+// Home page grid reuses the same buttons as the sidebar. With CONFIG.groupHome the section headings are kept
+// (each heading spans the full row); otherwise it is one flat list like before.
 const grid = document.getElementById('explore');
-if (grid) grid.innerHTML = NAV.filter(n => n[0] !== 'home' && n[0] !== '#')
-  .map(([id,label,href]) => `<a class="card-link" href="${href}">${icon(id)}${label}<i>›</i></a>`).join('');
+if (grid) grid.innerHTML = NAV.filter(n => n[0] !== 'home')
+  .map(([id,label,href]) => id === '#'
+    ? (CONFIG.groupHome ? `<div class="nav-label explore-label" style="grid-column:1/-1;flex-basis:100%;width:100%;margin-top:10px">${label}</div>` : '')
+    : `<a class="card-link" href="${href}">${icon(id)}${label}<i>›</i></a>`).join('');
 
 // ---- "Past hour" panel under the menu (inside a function so its names cannot clash with page scripts) ----
 (() => {
