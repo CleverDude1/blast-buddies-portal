@@ -1,18 +1,96 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ranked Season | Blast Buddies Tracker</title>
-<link rel="icon" href="images/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Luckiest+Guy&display=swap" rel="stylesheet">
+<title>Ranked – Blast Buddies Tracker</title>
 <link rel="stylesheet" href="css/style.css">
+<style>
+.rk-ladder{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:12px}
+.rk-card{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.rk-card h4{margin:0;font-size:17px;color:var(--c)}
+.rk-range{font-size:20px;font-weight:800;color:var(--text,#fff)}
+.rk-range small{font-size:12px;color:var(--muted);font-weight:600}
+.rk-pm{display:flex;gap:14px;font-weight:800}
+.rk-win{color:#6fe38a}.rk-loss{color:#ff7b7b}
+.rk-meta{font-size:12px;color:var(--muted);line-height:1.5}
+.rk-calc{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:10px 0}
+.rk-calc input{width:130px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--text,#fff);font:inherit}
+#rkOut{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c,#555);border-radius:14px;padding:14px;line-height:1.7;font-size:14px}
+#rkOut b{color:var(--c,#fff)}
+.rk-facts{margin:8px 0 0;padding-left:20px;line-height:1.8;font-size:14px;color:var(--muted)}
+.rk-facts b{color:var(--text,#fff)}
+</style>
 </head>
-<body data-page="season">
+<body data-page="ranked">
+
 <template id="page-content">
-<section class="panel"><h1 class="page-title">Ranked Season</h1><p class="muted">Current season standings. Coming soon.</p></section>
+  <section class="panel">
+    <h3>Ranked divisions</h3>
+    <p class="muted">Ranked is a competitive Elimination mode. You win or lose trophies after every match, and the division you are in sets how many.</p>
+    <div class="rk-ladder" id="rkLadder"></div>
+  </section>
+
+  <section class="panel">
+    <h3>Trophy calculator</h3>
+    <div class="rk-calc">
+      <label>Your trophies <input id="rkIn" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+    </div>
+    <div id="rkOut"></div>
+    <p class="muted" style="font-size:12px;margin-top:8px">Uses the base win/loss values for your division. Bonuses, protection and demotion rules are not modelled.</p>
+  </section>
+
+  <section class="panel">
+    <h3>Good to know</h3>
+    <ul class="rk-facts">
+      <li>Ranked unlocks at <b>player level 3</b>. Everyone in your party has to be level 3 too.</li>
+      <li>Matches are <b>Elimination</b>: the first side to win <b>3 rounds</b> takes the match.</li>
+      <li><b>Bronze to Obsidian</b> are split into <b>I, II and III</b> (each is a third of the division's trophy range). Titan and Apex have no sub-tiers.</li>
+      <li>The game's settings allow <b>bots</b> to fill ranked matches in Bronze to Platinum, but not from Diamond up.</li>
+      <li>The <b>top 20</b> players at the end of a ranked season earn a special skin.</li>
+      <li>Climbing divisions each season also earns <b>championship points</b>.</li>
+      <li>The match screen shows <b>MVP</b>, and a <b>Shield Protected</b> message when a trophy loss is prevented.</li>
+    </ul>
+    <p class="muted" style="font-size:12px;margin-top:10px" id="rkNote"></p>
+  </section>
 </template>
+
 <script src="js/layout.js"></script>
+<script src="js/game-data.js"></script>   <!-- defines BB_RANKS -->
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const R = window.BB_RANKS || [], SUB = ['', 'I', 'II', 'III'];
+const fmt = n => Number(n).toLocaleString();
+const wins = n => n + (n === 1 ? ' win' : ' wins');
+
+$('rkLadder').innerHTML = R.map(r => `
+  <div class="rk-card" style="--c:${r.color}">
+    <h4>${esc(r.name)}</h4>
+    <div class="rk-range">${fmt(r.min)}${r.max == null ? '+' : ' – ' + fmt(r.max)} <small>trophies</small></div>
+    <div class="rk-pm"><span class="rk-win">+${r.gain} win</span><span class="rk-loss">${r.loss} loss</span></div>
+    <div class="rk-meta">${r.sub ? 'Sub-tiers I, II, III' : 'No sub-tiers'}<br>${r.bots ? 'Bots can fill matches' : 'No bots'}</div>
+  </div>`).join('');
+
+function tier(t) { for (let i = R.length - 1; i >= 0; i--) if (t >= R[i].min) return i; return 0; }
+function calc() {
+  const t = Math.max(0, Math.floor(+$('rkIn').value || 0)), i = tier(t), r = R[i], n = R[i + 1];
+  let name = r.name, subNext = null;
+  if (r.sub && r.max != null) {
+    const size = r.max - r.min, into = t - r.min;
+    const s = into < size / 3 ? 1 : into < 2 * size / 3 ? 2 : 3;
+    name += ' ' + SUB[s];
+    if (s < 3) subNext = Math.ceil(r.min + s * size / 3) - t;
+  }
+  const lines = [`Division: <b>${esc(name)}</b>`, `Each win: <b>+${r.gain}</b> trophies, each loss: <b>${r.loss}</b>`];
+  if (subNext != null) lines.push(`Next sub-tier in <b>${fmt(subNext)}</b> trophies (about ${wins(Math.ceil(subNext / r.gain))} in a row)`);
+  if (n) lines.push(`Next division, <b style="color:${n.color}">${esc(n.name)}</b>, in <b>${fmt(n.min - t)}</b> trophies (about ${wins(Math.ceil((n.min - t) / r.gain))} in a row)`);
+  else lines.push('You are in the top division.');
+  $('rkOut').style.setProperty('--c', r.color);
+  $('rkOut').innerHTML = lines.join('<br>');
+}
+$('rkIn').addEventListener('input', calc); calc();
+$('rkNote').textContent = 'Values from the game client (' + (window.BB_DATA_VERSION || '') + '). They can change when the game updates.';
+</script>
 </body>
 </html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game modes – Blast Buddies Tracker</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.md-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:12px}
+.md-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.md-card h4{margin:0 0 4px;font-size:17px}
+.md-tag{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--card2,#1b2214);color:var(--muted);margin-right:4px;letter-spacing:.03em}
+.md-tag.gold{background:var(--gold);color:#10150c}
+.md-win{margin:10px 0 6px;font-weight:700;font-size:15px}
+.md-card ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--muted)}
+.md-maps{font-size:12px;color:var(--muted);margin-top:8px}
+.md-filter{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.md-filter button{border:1px solid var(--line);background:var(--card);color:var(--text,#fff);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.md-filter button.on{background:var(--gold);color:#10150c;border-color:var(--gold);font-weight:800}
+.md-wrap{overflow-x:auto}
+.md-table{width:100%;border-collapse:collapse;font-size:13px}
+.md-table th{color:var(--muted);font-weight:600;text-align:left;padding:6px 10px;white-space:nowrap}
+.md-table td{padding:7px 10px;border-top:1px solid var(--line);white-space:nowrap}
+.md-chip{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin:1px 2px 1px 0;background:var(--card2,#1b2214);color:var(--muted)}
+.md-chip.hit{background:var(--gold);color:#10150c}
+.md-rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.md-rules div{background:var(--card2,#1b2214);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted)}
+.md-rules b{display:block;font-size:15px;color:var(--text,#fff);margin-top:2px}
+.md-foot{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6}
+</style>
+</head>
+<body data-page="modes">
+
+<template id="page-content">
+  <section class="panel">
+    <h3>Game modes</h3>
+    <p class="muted">Every mode, what wins it, and which maps it can be played on.</p>
+    <div class="md-grid" id="mdGrid"></div>
+  </section>
+
+  <section class="panel">
+    <h3>Ground War</h3>
+    <p class="muted">Big-map battles of up to 16v16 with vehicles. They use Team Deathmatch and Conquest with higher score limits.</p>
+    <div class="md-rules">
+      <div>Team Deathmatch<b>First to 100</b></div>
+      <div>Conquest<b>First to 1,000</b></div>
+      <div>Maps<b id="mdGwCount"></b></div>
+    </div>
+    <p class="md-foot">Rockets do 700 damage to vehicles.</p>
+  </section>
+
+  <section class="panel">
+    <h3>Maps</h3>
+    <div class="md-filter" id="mdFilter"></div>
+    <div class="md-wrap"><table class="md-table"><thead><tr><th>Map</th><th>Players</th><th>Modes</th></tr></thead><tbody id="mdMaps"></tbody></table></div>
+    <p class="md-foot">Players is the value stored in each map's settings. Maps marked "not in rotation" are not part of the normal matchmaking mix.</p>
+  </section>
+
+  <section class="panel">
+    <h3>Match basics</h3>
+    <div class="md-rules">
+      <div>Health<b>100</b></div>
+      <div>Health regen<b>+15 / s after 7.5 s</b></div>
+      <div>Respawn time<b>3 s</b></div>
+      <div>Respawn protection<b>2 s</b></div>
+      <div>Custom lobbies<b>Up to 10 players</b></div>
+      <div>Name length<b>3 – 18 characters</b></div>
+    </div>
+    <p class="md-foot" id="mdNote"></p>
+  </section>
+</template>
+
+<script src="js/layout.js"></script>
+<script src="js/game-data.js"></script>   <!-- defines BB_MAPS -->
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MAPS = window.BB_MAPS || [];
+const MODES = [
+  { id: 'TDM',         name: 'Team Deathmatch', tags: ['Teams'],       win: 'First team to 25 elims',  info: ['Blue vs Red', 'Ground War version is first to 100'] },
+  { id: 'FFA',         name: 'Free For All',    tags: ['Solo'],        win: 'First player to 20 elims', info: ['Everyone for themselves'] },
+  { id: 'DUEL',        name: '1 vs 1',          tags: ['Solo'],        win: 'First to 10 elims',        info: ['Head to head'] },
+  { id: 'GUN_GAME',    name: 'Gun Game',        tags: ['Solo'],        win: 'Get an elim with every weapon', info: ['You move up a weapon level with progress shown as (level/total)', 'Highest gun game level leads the scoreboard'] },
+  { id: 'ELIMINATION', name: 'Elimination',     tags: ['Teams', 'Used in Ranked'], win: 'First to 3 round wins', info: ['Played in rounds', 'This is the mode behind Ranked'] },
+  { id: 'HARDPOINT',   name: 'Hardpoint',       tags: ['Teams'],       win: 'First team to 250 points', info: ['Hold the hill to score 2 points per second', 'Each hill lasts 45 seconds', 'A 5 second countdown starts the match; the next hill is shown 10 seconds early'] },
+  { id: 'CONQUEST',    name: 'Conquest',        tags: ['Teams'],       win: 'First team to 400 points', info: ['Capture and hold points, scoring ticks every 2 seconds', 'A point takes 10 seconds to capture', 'Ground War version is first to 1,000'] }
+];
+const SHORT = { TDM: 'TDM', FFA: 'FFA', DUEL: '1v1', GUN_GAME: 'Gun Game', ELIMINATION: 'Elim', HARDPOINT: 'Hardpoint', CONQUEST: 'Conquest' };
+const onMaps = id => MAPS.filter(m => m.modes.includes(id));
+
+$('mdGrid').innerHTML = MODES.map(m => {
+  const n = onMaps(m.id).length;
+  return `<div class="md-card">
+    <h4>${esc(m.name)}</h4>
+    <div>${m.tags.map((t, i) => `<span class="md-tag${t.startsWith('Used') ? ' gold' : ''}">${esc(t)}</span>`).join('')}</div>
+    <div class="md-win">${esc(m.win)}</div>
+    <ul>${m.info.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+    <div class="md-maps">Available on ${n} map${n === 1 ? '' : 's'}</div>
+  </div>`;
+}).join('');
+
+$('mdGwCount').textContent = MAPS.filter(m => m.groundWar).map(m => m.name).join(', ') || '-';
+
+let sel = '';
+function drawMaps() {
+  $('mdMaps').innerHTML = MAPS.filter(m => !sel || m.modes.includes(sel)).map(m => `<tr>
+    <td>${esc(m.name)}${m.groundWar ? ' <span class="md-tag gold">Ground War</span>' : ''}${m.rotation ? '' : ' <span class="md-tag">not in rotation</span>'}</td>
+    <td>${m.players}</td>
+    <td>${Object.keys(SHORT).filter(k => m.modes.includes(k)).map(k => `<span class="md-chip${k === sel ? ' hit' : ''}">${SHORT[k]}</span>`).join('')}</td></tr>`).join('');
+  document.querySelectorAll('#mdFilter button').forEach(b => b.classList.toggle('on', b.dataset.m === sel));
+}
+$('mdFilter').innerHTML = '<button data-m="">All maps</button>' + Object.entries(SHORT).map(([k, v]) => `<button data-m="${k}">${v}</button>`).join('');
+$('mdFilter').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { sel = b.dataset.m; drawMaps(); } });
+drawMaps();
+$('mdNote').textContent = 'Values from the game client (' + (window.BB_DATA_VERSION || '') + '). They can change when the game updates.';
+</script>
+</body>
+</html>
