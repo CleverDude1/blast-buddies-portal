@@ -36,6 +36,31 @@
 .ws-note{font-size:12px;color:var(--muted);margin:0 0 8px}
 .ws-fx{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.6;color:var(--muted)}
 .ws-fx b{color:var(--text,#fff)}
+/* weapon details popup: icon rows + damage falloff chart */
+#weaponDlg #wdName{text-transform:uppercase;letter-spacing:.02em;font-size:26px;margin:6px 0 2px}
+#weaponDlg #wdCat{text-transform:uppercase;letter-spacing:.06em;font-size:12px;font-weight:700}
+.wi-group{margin-top:12px;border-top:1px solid var(--muted)}
+.wi-row{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid var(--line)}
+.wi-ico{width:22px;height:22px;flex:none;color:var(--muted);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wi-lab{flex:1;text-transform:uppercase;letter-spacing:.04em;font-size:14px;color:var(--text,#fff)}
+.wi-val{font-size:17px;font-weight:600;color:var(--text,#fff);text-align:right}
+.wi-val small{display:block;font-size:11px;color:var(--muted);font-weight:500;letter-spacing:.02em}
+.wi-val.r0{color:#d5d9cf}.wi-val.r1{color:#5fb0ff}.wi-val.r2{color:#b57bff}.wi-val.r3{color:#ffc84a}
+.wc-head{display:flex;align-items:center;gap:12px;margin:16px 0 6px;flex-wrap:wrap}
+.wc-head h4{margin:0;flex:1;display:flex;align-items:center;gap:10px;text-transform:uppercase;letter-spacing:.04em;font-size:16px;font-weight:600}
+.wc-tabs{display:flex;gap:6px}
+.wc-tabs button{border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--muted);border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer}
+.wc-tabs button.on{background:var(--gold);color:#10150c;border-color:var(--gold);font-weight:800}
+.wc-svg{width:100%;height:auto;display:block}
+.wc-grid{stroke:var(--line);stroke-width:1}
+.wc-axis{fill:var(--muted);font-size:10px}
+.wc-line{fill:none;stroke:var(--gold);stroke-width:2.5;stroke-linejoin:round}
+.wc-pt{fill:#e9e2c7}
+.wc-cap{fill:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.wd-desc h4{margin:16px 0 4px;text-transform:uppercase;letter-spacing:.04em;font-size:14px;font-weight:600}
+.wd-desc p{margin:0;color:var(--gold);line-height:1.6;font-size:15px}
+.wd-tbl summary{cursor:pointer;color:var(--muted);font-size:13px;margin:14px 0 4px}
+
 </style>
 </head>
 <body data-page="weapons">
@@ -155,6 +180,28 @@ fetch(API_POP).then(r => r.json()).then(d => { if (d.guns) { pop = popMap(d.guns
 
 // ---------- catalog stats (offline) ----------
 const num = x => String(+Number(x).toFixed(2));
+const ICON = {
+  rarity: '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3l-2 6 5 12 5-12-2-6"/>',
+  damage: '<path d="M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5z"/>',
+  head:   '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  limb:   '<path d="M8 3h8M10 3v8l-3 10M14 3v8l3 10"/>',
+  kill:   '<circle cx="12" cy="10" r="7"/><path d="M9 17v4h6v-4M9.5 10h.01M14.5 10h.01"/>',
+  mag:    '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M7 8h10M7 13h10"/>',
+  ammo:   '<path d="M5 21V11a2.5 2.5 0 015 0v10zM14 21V11a2.5 2.5 0 015 0v10zM5 17h5M14 17h5"/>',
+  rate:   '<path d="M3 7h9M3 12h13M3 17h7"/><path d="M16 8l5 4-5 4"/>',
+  spread: '<path d="M12 21L4 4M12 21l8-17M12 21V4"/>',
+  hrec:   '<path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
+  vrec:   '<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/>',
+  reload: '<path d="M20 12a8 8 0 11-2.6-5.9"/><path d="M20 4v5h-5"/>',
+  move:   '<path d="M3 12h14M13 6l6 6-6 6"/>',
+  scope:  '<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/>',
+  fall:   '<path d="M3 3v18h18"/><path d="M6 8l4 3 4 4 5 1"/>'
+};
+const ico = k => `<svg class="wi-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+const row = (k, label, val, sub) => `<div class="wi-row">${ico(k)}<span class="wi-lab">${label}</span><span class="wi-val${k === 'rarity' ? ' r' + val[0] : ''}">${k === 'rarity' ? val[1] : val}${sub ? `<small>${sub}</small>` : ''}</span></div>`;
+const RARITY = ['Common', 'Rare', 'Epic', 'Legendary'];
+const range = ([a, b]) => (a === 0 && b === 0) ? '0' : (a === -b ? '±' + num(b) : num(a) + ' – ' + num(b));
+
 function killShots(s) {                            // shots needed to kill a 100 HP player at the closest range (every shot / pellet hits)
   const d = s.ranges[0][1] * (s.pellets || 1);
   return { body: Math.ceil(100 / d), head: Math.ceil(100 / (d * s.crit)) };
@@ -167,44 +214,98 @@ function effectsHtml(s) {
   if (s.projectile) fx.push(`<b>Rocket:</b> speed ${num(s.projectile.speed)}, blast radius ${num(s.projectile.radius)}, ${num(s.projectile.vehicleDamage)} damage to vehicles`);
   return fx.length ? `<ul class="ws-fx">${fx.map(f => `<li>${f}</li>`).join('')}</ul>` : '';
 }
-function statsHtml(s) {
-  const stars = '★'.repeat(s.rarity + 1) + '☆'.repeat(Math.max(0, 3 - s.rarity));
+
+// Damage falloff chart. Damage steps down at the end of each range ("up to <distance>"), so it is drawn as steps.
+function niceStep(max, maxTicks) { for (const s of [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]) if (max / s <= maxTicks) return s; return 1000; }
+function chartSvg(s, mode) {
+  const mult = mode === 'head' ? s.crit : mode === 'limb' ? s.limb : 1;
+  const pts = s.ranges.map(([d, v]) => [d, v * mult]);
+  const maxD = pts[pts.length - 1][0], maxV = Math.max(...pts.map(p => p[1]));
+  const sx = niceStep(maxD, 6), sy = niceStep(maxV, 5);
+  const X = Math.ceil(maxD / sx) * sx, Y = Math.ceil(maxV / sy) * sy;
+  const W = 360, H = 215, L = 34, R = 12, T = 12, B = 30, pw = W - L - R, ph = H - T - B;
+  const px = d => L + d / X * pw, py = v => T + ph - v / Y * ph;
+  let g = '';
+  for (let v = 0; v <= Y; v += sy) g += `<line class="wc-grid" x1="${L}" x2="${W - R}" y1="${py(v)}" y2="${py(v)}"/><text class="wc-axis" x="${L - 6}" y="${py(v) + 3}" text-anchor="end">${num(v)}</text>`;
+  for (let d = 0; d <= X; d += sx) g += `<line class="wc-grid" x1="${px(d)}" x2="${px(d)}" y1="${T}" y2="${T + ph}"/><text class="wc-axis" x="${px(d)}" y="${T + ph + 14}" text-anchor="middle">${num(d)}</text>`;
+  let path = `M${px(0)} ${py(pts[0][1])}`;
+  pts.forEach(([d, v], i) => { path += ` L${px(d)} ${py(pts[i][1])}`; if (pts[i + 1]) path += ` L${px(d)} ${py(pts[i + 1][1])}`; });
+  const dots = [[0, pts[0][1], 'Starts at ' + num(pts[0][1])]].concat(pts.map(([d, v], i) => [d, v, `Up to ${num(d)}: ${num(v)}`]))
+    .map(([d, v, t]) => `<rect class="wc-pt" x="${px(d) - 3}" y="${py(v) - 3}" width="6" height="6"><title>${t} damage</title></rect>`).join('');
+  return `<svg class="wc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Damage falloff chart">${g}<path class="wc-line" d="${path}"/>${dots}
+    <text class="wc-cap" x="${L + pw / 2}" y="${H - 4}" text-anchor="middle">Distance</text></svg>`;
+}
+function chartBlock(s, mode) {
+  const tabs = [['body', 'Body'], ['head', 'Headshot'], ['limb', 'Limb']].map(([m, l]) => `<button type="button" data-wc="${m}" class="${m === mode ? 'on' : ''}">${l}</button>`).join('');
+  return `<div class="wc-head"><h4>${ico('fall')}Damage falloff</h4><div class="wc-tabs">${tabs}</div></div>${chartSvg(s, mode)}
+    <p class="ws-note">Damage per hit${s.pellets ? ' (per pellet)' : ''} by distance. It steps down at the end of each range.</p>`;
+}
+
+function describe(n, s) {
+  const f = s.ranges[0], l = s.ranges[s.ranges.length - 1], per = s.pellets ? ' per pellet' : '';
+  const out = [`${wLabel(n)} deals ${num(f[1])}${per} damage up close` + (l[1] !== f[1] ? `, dropping to ${num(l[1])} by ${num(l[0])}.` : ` out to ${num(f[0])}.`)];
+  out.push(s.burst ? `It fires ${s.burst}-round bursts at ${num(s.fireRate * 60)} bursts per minute.` : `It fires ${num(s.fireRate * 60)} rounds per minute.`);
+  if (s.crit >= 1.5) out.push(`Headshots are strong (×${num(s.crit)}).`);
+  if (s.movement >= 1.1) out.push('A light weapon that keeps you quick.');
+  else if (s.movement <= 0.9) out.push('A heavy weapon that slows you down.');
+  if (s.scope) out.push('It has a scope.');
+  return out.join(' ');
+}
+
+function statsHtml(n, s, mode) {
   const k = killShots(s);
-  const rate = num(s.fireRate) + (s.burst ? ` bursts/s (${s.burst} shots)` : ' /s');
-  const grid = [
-    ['Category', s.category], ['Rarity', `<span title="Rarity ${s.rarity} of 3">${stars}</span>`],
-    ['Magazine', s.mag + (s.pellets ? ` (${s.pellets} pellets/shot)` : '')],
-    ['Spare ammo', s.reserve ? s.reserve : 'None'],
-    ['Reload', s.reload ? num(s.reload) + ' s' : 'None'], ['Fire rate', rate],
-    ['Movement', '×' + num(s.movement)], ['Scope', s.scope ? 'Yes' : 'No'],
-    ['Headshot', '×' + num(s.crit)], ['Limb shot', '×' + num(s.limb)],
-    ['Shots to kill (close)', `${k.body} body<br>${k.head} head`]
-  ].map(([a, v]) => `<div>${a}<b>${v}</b></div>`).join('');
-  const rows = s.ranges.map(([dist, dmg]) =>
-    `<tr><td>${dist >= 10000 ? 'Any distance' : 'Up to ' + dist}</td><td>${num(dmg)}</td><td>${num(dmg * s.crit)}</td><td>${num(dmg * s.limb)}</td></tr>`).join('');
-  return `<div class="ws-grid">${grid}</div>${effectsHtml(s)}
-    <table class="ws-table"><tr><th>Range</th><th>Body</th><th>Headshot</th><th>Limb</th></tr>${rows}</table>
-    <p class="ws-note">Damage per hit${s.pellets ? ' (per pellet)' : ''}; it drops as the target gets further away. Shots to kill assumes 100 health and that every shot${s.pellets ? ' and pellet' : ''} lands.</p>`;
+  const dmg = s.pellets ? `${s.pellets} × ${num(s.ranges[0][1])}` : num(s.ranges[0][1]);
+  const rate = s.burst ? [num(s.fireRate * 60), `bursts / min (${s.burst} shots)`] : [num(s.fireRate * 60), 'RPM'];
+  const rows = tbl => tbl.join('');
+  const table = s.ranges.map(([dist, d]) => `<tr><td>Up to ${num(dist)}</td><td>${num(d)}</td><td>${num(d * s.crit)}</td><td>${num(d * s.limb)}</td></tr>`).join('');
+  return `<div class="wi-group">${row('rarity', 'Rarity', [s.rarity, RARITY[s.rarity] || 'Rarity ' + s.rarity])}</div>
+    <div class="wi-group">${rows([
+      row('damage', 'Damage', dmg, s.pellets ? 'per pellet, close range' : 'close range'),
+      row('head', 'Headshot multiplier', '×' + num(s.crit)),
+      row('limb', 'Limb multiplier', '×' + num(s.limb)),
+      row('kill', 'Shots to kill', `${k.body} body · ${k.head} head`, 'close range, 100 health'),
+      row('mag', 'Magazine capacity', s.mag),
+      row('ammo', 'Reserve ammo', s.reserve ? s.reserve : 'None'),
+      row('rate', 'Fire rate', rate[0], rate[1])])}</div>
+    <div class="wi-group">${rows([
+      row('spread', 'Spread', num(s.spread), 'aiming ' + num(s.aimSpread)),
+      row('hrec', 'Horizontal recoil', range(s.yaw)),
+      row('vrec', 'Vertical recoil', range(s.pitch)),
+      row('reload', 'Reload time', s.reload ? num(s.reload) + ' s' : 'None'),
+      row('move', 'Movement speed', '×' + num(s.movement)),
+      row('scope', 'Scope', s.scope ? 'Yes' : 'No')])}</div>
+    ${effectsHtml(s)}
+    <div id="wcBox">${chartBlock(s, mode)}</div>
+    <details class="wd-tbl"><summary>Damage table</summary>
+      <table class="ws-table"><tr><th>Range</th><th>Body</th><th>Headshot</th><th>Limb</th></tr>${table}</table></details>
+    <div class="wd-desc"><h4>Description</h4><p>${esc(describe(n, s))}</p></div>
+    <p class="ws-note" style="margin-top:12px">Spread and recoil are raw game values: lower is steadier, so they are best used to compare guns.</p>`;
 }
 
 // ---------- details popup ----------
 const dlg = $('weaponDlg');
+let curKey = null;
 document.querySelectorAll('.weapon-tile').forEach(t => t.onclick = () => {
   const n = t.dataset.name, s = STATS[n];
+  curKey = s ? n : null;
   const img = $('wdImg');
   img.onerror = () => { img.onerror = null; img.src = 'images/placeholder.png'; };
   img.src = wImg(n);
   img.alt = wLabel(n);
   $('wdName').textContent = wLabel(n);
-  $('wdCat').textContent = t.dataset.cat;
+  $('wdCat').textContent = s ? `${s.type} · ${t.dataset.cat}` : t.dataset.cat;
   const tr = tiers[t.dataset.cat + '/' + n], c = pop && pop.counts[n];
   $('wdMeta').innerHTML = [
     tr ? `Community tier <b>${tr.tier}</b> (average ${tr.avg}/5)` : '',
     pop && pop.top === n ? '<b>Most popular</b> weapon among top players' : '',
     c ? `Main weapon of ${c} of ${pop.total} players on the top-50 boards` : ''
   ].filter(Boolean).join('<br>');
-  $('wdInfo').innerHTML = (s ? statsHtml(s) : '') + (INFO[n] || (s ? '' : 'More information coming soon.'));
+  $('wdInfo').innerHTML = (s ? statsHtml(n, s, 'body') : '') + (INFO[n] ? `<div class="wd-desc"><p>${INFO[n]}</p></div>` : (s ? '' : 'More information coming soon.'));
   dlg.showModal();
+});
+$('wdInfo').addEventListener('click', e => {       // Body / Headshot / Limb switch on the chart
+  const b = e.target.closest('[data-wc]'); if (!b || !curKey) return;
+  $('wcBox').innerHTML = chartBlock(STATS[curKey], b.dataset.wc);
 });
 $('weaponClose').onclick = () => dlg.close();
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
