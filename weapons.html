@@ -60,6 +60,22 @@
 .wd-desc h4{margin:16px 0 4px;text-transform:uppercase;letter-spacing:.04em;font-size:14px;font-weight:600}
 .wd-desc p{margin:0;color:var(--gold);line-height:1.6;font-size:15px}
 .wd-tbl summary{cursor:pointer;color:var(--muted);font-size:13px;margin:14px 0 4px}
+/* attachments + weapon skins */
+.at-slot{margin:8px 0 12px}
+.at-title{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.at-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.at-name{font-weight:700;font-size:14px;color:var(--text,#fff)}
+.at-name em{font-style:normal;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--card2,#1b2214);color:var(--muted);margin-left:6px;letter-spacing:.03em;text-transform:uppercase}
+.at-name small{display:block;font-size:11px;font-weight:500;color:var(--muted)}
+.at-mods{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.at-chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--card2,#1b2214);color:var(--muted);white-space:nowrap}
+.at-chip.good{background:rgba(111,227,138,.15);color:#6fe38a}.at-chip.bad{background:rgba(255,123,123,.15);color:#ff8f8f}.at-chip.perk{background:var(--gold);color:#10150c}
+.sk-group{margin-top:14px}.sk-group h4{margin:0 0 8px;font-size:13px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.sk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.sk-card{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.sk-dot{width:34px;height:34px;border-radius:10px;flex:none;border:1px solid rgba(255,255,255,.18)}
+.sk-card b{display:block;font-size:14px}.sk-card small{color:var(--muted);font-size:12px}
+
 
 </style>
 </head>
@@ -72,6 +88,13 @@
     <div class="wp-cols" id="popCols"></div>
   </section>
   <div class="weapon-sections" id="weaponSections"></div>
+
+  <section class="panel" id="skinPanel">
+    <h3>Weapon skins</h3>
+    <p class="muted">Skins that unlock with kills are earned per gun, using the kills you have with that gun.</p>
+    <div id="skinGroups"></div>
+    <p class="muted" id="skinNote" style="font-size:12px;margin-top:12px"></p>
+  </section>
 
   <dialog id="weaponDlg">
     <button class="pill dlg-close" id="weaponClose">Close</button>
@@ -293,11 +316,45 @@ function statsHtml(n, s, mode) {
       row('scope', 'Scope', s.scope ? 'Yes' : 'No')])}</div>
     ${effectsHtml(s)}
     <div id="wcBox">${chartBlock(s, mode)}</div>
+    ${attachmentsHtml(s)}
     <details class="wd-tbl"><summary>Damage table</summary>
       <table class="ws-table"><tr><th>Range</th><th>Body</th><th>Headshot</th><th>Limb</th></tr>${table}</table></details>
     <div class="wd-desc"><h4>Description</h4><p>${esc(describe(n, s))}</p></div>
     <p class="ws-note" style="margin-top:12px">Spread and recoil are raw game values: lower is steadier, so they are best used to compare guns.</p>`;
 }
+
+// ---------- attachments ----------
+const MODLAB = { magSize: 'Mag', reserveAmmo: 'Ammo', movement: 'Move', aimMovement: 'Aim move', spread: 'Spread', aimFov: 'Zoom', recoil: 'Recoil', range: 'Range', fireRate: 'Swing speed', damage: 'Damage', meleeRadius: 'Swing width', drawTime: 'Draw time', drawDamage: 'Full draw', drawMovement: 'Draw move' };
+const LOWER_GOOD = new Set(['spread', 'recoil', 'drawTime']);
+function modChip(k, m) {
+  let pct = Math.round((m - 1) * 100), good = LOWER_GOOD.has(k) ? m < 1 : m > 1;
+  if (k === 'aimFov') { pct = Math.round((1 / m - 1) * 100); good = pct > 0; }          // a smaller field of view means more zoom
+  return `<span class="at-chip ${good ? 'good' : 'bad'}">${pct > 0 ? '+' : ''}${pct}% ${MODLAB[k] || k}</span>`;
+}
+function attachmentsHtml(s) {
+  const SL = window.BB_ATTACHMENT_SLOTS || {}, ALL = window.BB_ATTACHMENTS || [];
+  if (!s.slots || !s.slots.length) return '';
+  const groups = s.slots.map(sl => {
+    const o = ALL.filter(a => a.slot === sl); if (!o.length) return '';
+    return `<div class="at-slot"><div class="at-title">${esc(SL[sl] || 'Slot ' + sl)}</div>${o.map(a => `<div class="at-row">
+      <div class="at-name">${esc(a.name)}${a.replaces ? ' <em>replaces standard</em>' : ''}<small>${a.kills.toLocaleString()} kills</small></div>
+      <div class="at-mods">${Object.entries(a.mods).map(([k, m]) => modChip(k, m)).join('')}${a.perk ? `<span class="at-chip perk">${esc(a.perk)}</span>` : ''}</div></div>`).join('')}</div>`;
+  }).join('');
+  return groups ? `<div class="wd-desc"><h4>Attachments</h4>${groups}<p class="ws-note">Kills are kills with this weapon. Effects are the game's own multipliers; green is an improvement, red a trade-off.</p></div>` : '';
+}
+
+// ---------- weapon skins ----------
+(function () {
+  const SK = window.BB_WEAPON_SKINS || [], BP = window.BB_BATTLEPASS || {};
+  const G = [['kills', 'Earn with kills'], ['coins', 'Buy with coins'], ['battlepass', 'Battle pass rewards'], ['login', 'Login reward']];
+  const how = s => s.how === 'kills' ? `${s.amount.toLocaleString()} kills with the gun` : s.how === 'coins' ? `${s.amount.toLocaleString()} coins`
+    : s.how === 'battlepass' ? `Battle pass season ${s.amount}` + (s.amount === BP.season && BP.soulfireLevel && s.name === 'SOULFIRE' ? `, level ${BP.soulfireLevel}` : '') : 'Daily login reward';
+  $('skinGroups').innerHTML = G.map(([k, label]) => {
+    const list = SK.filter(s => s.how === k).sort((a, b) => a.amount - b.amount); if (!list.length) return '';
+    return `<div class="sk-group"><h4>${label}</h4><div class="sk-grid">${list.map(s => `<div class="sk-card"><span class="sk-dot" style="background:${esc(s.color)}"></span><div><b>${esc(s.name)}</b><small>${esc(how(s))}</small></div></div>`).join('')}</div></div>`;
+  }).join('');
+  $('skinNote').textContent = BP.ends ? `The season ${BP.season} battle pass ends ${new Date(BP.ends).toUTCString().slice(5, 16)} (per the game client). Skin colors shown are the game's accent colors, not previews.` : '';
+})();
 
 function bladesHtml(s) {
   if (!s.blades || !s.blades.length) return '';
@@ -315,7 +372,7 @@ function meleeHtml(n, s, mode) {
       row('spread', 'Swing width', num(s.melee.radius)),
       row('lift', 'Lunge distance', num(s.melee.lunge)),
       row('move', 'Movement speed', '×' + num(s.movement))].join('')}</div>
-    ${bladesHtml(s)}
+    ${attachmentsHtml(s)}
     <div class="wd-desc"><h4>Description</h4><p>${esc(`${wLabel(n)} hits for ${num(s.ranges[0][1])} damage within ${num(s.melee.range)} and lunges forward ${num(s.melee.lunge)} as you swing. Two hits kill. It has no ammo and you move ×${num(s.movement)} faster while holding it.`)}</p></div>
     <p class="ws-note" style="margin-top:12px">Blade bonuses are shown as the game lists them (multipliers). The knife does not get a headshot or limb modifier.</p>`;
 }
