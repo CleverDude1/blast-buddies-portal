@@ -106,13 +106,15 @@ const BOARD_LABEL = { day: 'Daily', week: 'Weekly', ranked: 'Ranked' };
 // 16 (Rocket Launcher) is added here in case weapon-names.js does not list it yet.
 const WEAPON_NAMES = Object.assign({ 16: 'RocketLauncher' }, window.BB_WEAPONS || { 1: 'Assault', 2: 'Burst', 3: 'Shotgun', 4: 'MAC-10', 5: 'Lmg', 6: 'Sniper', 7: 'Pistol', 8: 'Revolver', 9: 'RayGun', 10: 'Energy', 11: 'UMP-45', 12: 'Thompson', 13: 'Flare', 14: 'Snare', 15: 'Bow', 101: 'Knife' });
 const STATS = window.BB_WEAPON_STATS || {};
+const GRENADES = window.BB_GRENADE_STATS || {};
+const GRULES = window.BB_GRENADE_RULES || { carry: 2, replenishSeconds: 15 };
 let tiers = {}, pop = null;                        // tiers['Primary/Assault'] = { tier, avg };  pop = { counts, total, top }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const wImg = n => `images/weapons/${n}.${IMG_EXT}`;
 const wName = id => WEAPON_NAMES[id] || 'Weapon ' + id;
-const wLabel = n => STATS[n]?.name || n;   // in-game name (SMG, Spectre, Tommy ...) for display
+const wLabel = n => STATS[n]?.name || GRENADES[n]?.name || n;   // in-game name (SMG, Spectre, Tommy ...) for display
 const wImgById = id => wImg(WEAPON_NAMES[id] || id);
 const fallback = `this.onerror=null;this.src='images/placeholder.png'`;
 
@@ -195,7 +197,21 @@ const ICON = {
   reload: '<path d="M20 12a8 8 0 11-2.6-5.9"/><path d="M20 4v5h-5"/>',
   move:   '<path d="M3 12h14M13 6l6 6-6 6"/>',
   scope:  '<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/>',
-  fall:   '<path d="M3 3v18h18"/><path d="M6 8l4 3 4 4 5 1"/>'
+  fall:   '<path d="M3 3v18h18"/><path d="M6 8l4 3 4 4 5 1"/>',
+  lock:   '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  fuse:   '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/>',
+  radius: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="2"/>',
+  vehicle:'<path d="M3 16V9l3-4h9l3 4h3v7zM3 16h18"/><circle cx="8" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  time:   '<path d="M6 3h12M6 21h12M7 3c0 6 10 6 10 9s-10 3-10 9M17 3c0 6-10 6-10 9"/>',
+  pull:   '<path d="M3 12h7M21 12h-7M7 8l3 4-3 4M17 8l-3 4 3 4"/>',
+  blind:  '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 20L20 4"/>',
+  push:   '<path d="M4 12h12M12 6l6 6-6 6M20 4v16"/>',
+  lift:   '<path d="M12 21V5M6 11l6-6 6 6M5 21h14"/>',
+  throwi: '<path d="M3 18c4-10 10-12 18-12M17 3l4 3-3 4"/>',
+  bounce: '<path d="M4 6c3 0 4 14 8 14s5-14 8-14"/>',
+  tick:   '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+  reach:  '<path d="M3 12h18M3 8v8M21 8v8M8 10v4M12 10v4M16 10v4"/>',
+  stab:   '<path d="M5 19L19 5M14 5h5v5M5 19l-1 1M7 15l2 2"/>'
 };
 const ico = k => `<svg class="wi-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 const row = (k, label, val, sub) => `<div class="wi-row">${ico(k)}<span class="wi-lab">${label}</span><span class="wi-val${k === 'rarity' ? ' r' + val[0] : ''}">${k === 'rarity' ? val[1] : val}${sub ? `<small>${sub}</small>` : ''}</span></div>`;
@@ -253,6 +269,7 @@ function describe(n, s) {
 }
 
 function statsHtml(n, s, mode) {
+  if (s.melee) return meleeHtml(n, s, mode);
   const k = killShots(s);
   const dmg = s.pellets ? `${s.pellets} × ${num(s.ranges[0][1])}` : num(s.ranges[0][1]);
   const rate = s.burst ? [num(s.fireRate * 60), `bursts / min (${s.burst} shots)`] : [num(s.fireRate * 60), 'RPM'];
@@ -282,25 +299,76 @@ function statsHtml(n, s, mode) {
     <p class="ws-note" style="margin-top:12px">Spread and recoil are raw game values: lower is steadier, so they are best used to compare guns.</p>`;
 }
 
+function bladesHtml(s) {
+  if (!s.blades || !s.blades.length) return '';
+  return `<div class="wd-desc"><h4>Blades</h4><ul class="ws-fx">${s.blades.map(b => `<li><b>${esc(b.name)}</b> (${b.kills} knife kills): ${esc(b.note)}</li>`).join('')}</ul></div>`;
+}
+function meleeHtml(n, s, mode) {
+  const hits = Math.ceil(100 / s.ranges[0][1]);
+  return `<div class="wi-group">${row('rarity', 'Rarity', [s.rarity, RARITY[s.rarity] || 'Rarity ' + s.rarity])}</div>
+    <div class="wi-group">${[
+      row('damage', 'Damage', num(s.ranges[0][1]), 'per hit, no headshot bonus'),
+      row('kill', 'Hits to kill', hits, '100 health'),
+      row('stab', 'Backstab (Serrated Edge)', num(s.ranges[0][1] * 1.4), 'enough for a one-hit kill'),
+      row('rate', 'Attack speed', num(s.fireRate), 'attacks / s'),
+      row('reach', 'Reach', num(s.melee.range)),
+      row('spread', 'Swing width', num(s.melee.radius)),
+      row('lift', 'Lunge distance', num(s.melee.lunge)),
+      row('move', 'Movement speed', '×' + num(s.movement))].join('')}</div>
+    ${bladesHtml(s)}
+    <div class="wd-desc"><h4>Description</h4><p>${esc(`${wLabel(n)} hits for ${num(s.ranges[0][1])} damage within ${num(s.melee.range)} and lunges forward ${num(s.melee.lunge)} as you swing. Two hits kill. It has no ammo and you move ×${num(s.movement)} faster while holding it.`)}</p></div>
+    <p class="ws-note" style="margin-top:12px">Blade bonuses are shown as the game lists them (multipliers). The knife does not get a headshot or limb modifier.</p>`;
+}
+
+function grenadeDescribe(g) {
+  const f = `After a ${num(g.fuse)} s fuse`;
+  if (g.damage && g.vehicle) return `${f} it hits everything within ${num(g.radius)} for up to ${num(g.damage)} damage (${num(g.vehicle)} to vehicles).`;
+  if (g.knockback) return `${f} it throws players back in a ${num(g.radius)} radius and deals ${num(g.damage)} damage.`;
+  if (g.pull) return `${f} it pulls players toward the center for ${num(g.duration)} s (radius ${num(g.radius)}), dealing ${num(g.tick)} damage per tick (×${num(g.edge)} at the edge).`;
+  if (g.lift) return `${f} it launches players in a ${num(g.radius)} radius upward for ${num(g.duration)} s, up to a height of ${num(g.height)}.`;
+  if (g.inner) return `${f} it burns a ${num(g.radius)} radius for ${num(g.duration)} s at ${num(g.tick)} damage per tick (×${num(g.innerMul)} within ${num(g.inner)} of the center).`;
+  if (g.tick) return `${f} it damages everyone within ${num(g.radius)} for ${num(g.duration)} s at ${num(g.tick)} per tick.`;
+  if (g.blind) return `${f} it blinds players within ${num(g.radius)} for ${num(g.blind)} s.`;
+  if (g.duration) return `${f} it leaves a cloud (radius ${num(g.radius)}) for ${num(g.duration)} s.`;
+  return `${f} it has a radius of ${num(g.radius)}. The game data lists no other settings for this one.`;
+}
+function grenadeHtml(n, g) {
+  const eff = [];
+  if (g.damage) eff.push(row('damage', 'Blast damage', num(g.damage), 'at the center'));
+  if (g.vehicle) eff.push(row('vehicle', 'Damage to vehicles', num(g.vehicle)));
+  if (g.tick) eff.push(row('tick', 'Damage per tick', num(g.tick), g.edge ? `×${num(g.edge)} at the edge` : g.innerMul ? `×${num(g.innerMul)} within ${num(g.inner)} of center` : ''));
+  if (g.duration) eff.push(row('time', 'Effect duration', num(g.duration) + ' s'));
+  if (g.pull) eff.push(row('pull', 'Pull strength', num(g.pull)));
+  if (g.knockback) eff.push(row('push', 'Knockback strength', num(g.knockback)));
+  if (g.lift) eff.push(row('lift', 'Lift strength', num(g.lift), `up to height ${num(g.height)}`));
+  if (g.blind) eff.push(row('blind', 'Blind duration', num(g.blind) + ' s'));
+  if (g.falloff) eff.push(row('fall', 'Falloff exponent', num(g.falloff), 'damage drops toward the edge'));
+  return `<div class="wi-group">${row('rarity', 'Rarity', [g.rarity, RARITY[g.rarity] || 'Rarity ' + g.rarity])}${row('lock', 'Unlocks at level', g.level, g.xp ? g.xp.toLocaleString() + ' total XP' : 'from the start')}</div>
+    <div class="wi-group">${row('fuse', 'Fuse', num(g.fuse) + ' s')}${row('radius', 'Radius', num(g.radius))}${eff.join('')}</div>
+    <div class="wi-group">${row('throwi', 'Throw speed', num(g.throwSpeed))}${row('bounce', 'Bounciness', num(g.bounce))}</div>
+    <div class="wd-desc"><h4>Description</h4><p>${esc(grenadeDescribe(g))}</p></div>
+    <p class="ws-note" style="margin-top:12px">You carry up to ${GRULES.carry} grenades and one comes back every ${GRULES.replenishSeconds} seconds. The exact damage falloff curve is decided by the game server, so no chart is shown.</p>`;
+}
+
 // ---------- details popup ----------
 const dlg = $('weaponDlg');
 let curKey = null;
 document.querySelectorAll('.weapon-tile').forEach(t => t.onclick = () => {
-  const n = t.dataset.name, s = STATS[n];
+  const n = t.dataset.name, s = STATS[n], g = GRENADES[n];
   curKey = s ? n : null;
   const img = $('wdImg');
   img.onerror = () => { img.onerror = null; img.src = 'images/placeholder.png'; };
   img.src = wImg(n);
   img.alt = wLabel(n);
   $('wdName').textContent = wLabel(n);
-  $('wdCat').textContent = s ? `${s.type} · ${t.dataset.cat}` : t.dataset.cat;
+  $('wdCat').textContent = s ? `${s.type} · ${t.dataset.cat}` : g ? 'Grenade' : t.dataset.cat;
   const tr = tiers[t.dataset.cat + '/' + n], c = pop && pop.counts[n];
   $('wdMeta').innerHTML = [
     tr ? `Community tier <b>${tr.tier}</b> (average ${tr.avg}/5)` : '',
     pop && pop.top === n ? '<b>Most popular</b> weapon among top players' : '',
     c ? `Main weapon of ${c} of ${pop.total} players on the top-50 boards` : ''
   ].filter(Boolean).join('<br>');
-  $('wdInfo').innerHTML = (s ? statsHtml(n, s, 'body') : '') + (INFO[n] ? `<div class="wd-desc"><p>${INFO[n]}</p></div>` : (s ? '' : 'More information coming soon.'));
+  $('wdInfo').innerHTML = (s ? statsHtml(n, s, 'body') : g ? grenadeHtml(n, g) : '') + (INFO[n] ? `<div class="wd-desc"><p>${INFO[n]}</p></div>` : (s || g ? '' : 'More information coming soon.'));
   dlg.showModal();
 });
 $('wdInfo').addEventListener('click', e => {       // Body / Headshot / Limb switch on the chart
