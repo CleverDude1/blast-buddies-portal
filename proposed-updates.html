@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposed Updates – Blast Buddies Tracker</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* tiles */
+.weapon-tile{position:relative}
+.wt-b{position:absolute;top:6px;font-style:normal;font-weight:800;line-height:1}
+.wt-pop{right:6px;font-size:9px;padding:3px 7px;border-radius:999px;background:var(--gold);color:#10150c;letter-spacing:.02em;white-space:nowrap}
+#wdMeta{margin:6px 0 10px;font-size:14px;color:var(--muted);line-height:1.6}
+#wdMeta b{color:var(--text,#fff)}
+.pr-flag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:var(--gold);color:#10150c}
+/* details popup (same look as the weapons page) */
+#weaponDlg #wdName{text-transform:uppercase;letter-spacing:.02em;font-size:26px;margin:6px 0 2px}
+#weaponDlg #wdCat{text-transform:uppercase;letter-spacing:.06em;font-size:12px;font-weight:700}
+.wi-group{margin-top:12px;border-top:1px solid var(--muted)}
+.wi-row{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid var(--line)}
+.wi-ico{width:22px;height:22px;flex:none;color:var(--muted);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wi-lab{flex:1;text-transform:uppercase;letter-spacing:.04em;font-size:14px;color:var(--text,#fff)}
+.wi-val{font-size:17px;font-weight:600;color:var(--text,#fff);text-align:right}
+.wi-val small{display:block;font-size:11px;color:var(--muted);font-weight:500;letter-spacing:.02em}
+.wi-val.r0{color:#d5d9cf}.wi-val.r1{color:#5fb0ff}.wi-val.r2{color:#b57bff}.wi-val.r3{color:#ffc84a}.wi-val.rn{color:var(--muted)}
+.wc-head{display:flex;align-items:center;gap:12px;margin:16px 0 6px;flex-wrap:wrap}
+.wc-head h4{margin:0;flex:1;display:flex;align-items:center;gap:10px;text-transform:uppercase;letter-spacing:.04em;font-size:16px;font-weight:600}
+.wc-tabs{display:flex;gap:6px}
+.wc-tabs button{border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--muted);border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer}
+.wc-tabs button.on{background:var(--gold);color:#10150c;border-color:var(--gold);font-weight:800}
+.wc-svg{width:100%;height:auto;display:block}
+.wc-grid{stroke:var(--line);stroke-width:1}
+.wc-axis{fill:var(--muted);font-size:10px}
+.wc-line{fill:none;stroke:var(--gold);stroke-width:2.5;stroke-linejoin:round}
+.wc-pt{fill:#e9e2c7}
+.wc-cap{fill:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.wd-desc h4{margin:16px 0 4px;text-transform:uppercase;letter-spacing:.04em;font-size:14px;font-weight:600}
+.wd-desc p{margin:0;color:var(--gold);line-height:1.6;font-size:15px}
+.wd-tbl summary{cursor:pointer;color:var(--muted);font-size:13px;margin:14px 0 4px}
+.ws-table{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 8px}
+.ws-table th{color:var(--muted);font-weight:600;text-align:right;padding:4px 8px}
+.ws-table td{text-align:right;padding:4px 8px;border-top:1px solid var(--line)}
+.ws-table th:first-child,.ws-table td:first-child{text-align:left}
+.ws-table td.chg{color:var(--gold);font-weight:700}
+.ws-note{font-size:12px;color:var(--muted);margin:0 0 8px}
+.ws-fx{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.6;color:var(--muted)}
+.ws-fx b{color:var(--text,#fff)}
+.pr-tag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--card2,#1b2214);color:var(--muted);margin-left:6px;letter-spacing:.03em;text-transform:uppercase}
+.pr-verdict{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--text,#fff)}
+.pr-sel{display:flex;align-items:center;gap:10px;margin:6px 0 8px;font-size:13px;color:var(--muted)}
+.pr-sel select{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--text,#fff);font:inherit}
+/* page panels */
+.pr-tbl{width:100%;border-collapse:collapse;font-size:14px}
+.pr-tbl th{text-align:left;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:6px 8px}
+.pr-tbl td{padding:8px;border-top:1px solid var(--line);vertical-align:top}
+.pr-tbl td:first-child{font-weight:700;white-space:nowrap}
+.pr-list{margin:8px 0 0;padding-left:18px;line-height:1.7;font-size:14px;color:var(--muted)}
+.pr-list b{color:var(--text,#fff)}
+.pr-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pr-chips span{border:1px dashed var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;color:var(--muted)}
+</style>
+</head>
+<body data-page="proposed">
+
+<template id="page-content">
+  <section class="panel">
+    <h3>Proposed updates <span class="pr-flag">Not in the game</span></h3>
+    <p class="muted" id="prIntro"></p>
+    <p class="muted" id="prUpdated" style="font-size:12px"></p>
+  </section>
+
+  <div class="weapon-sections" id="weaponSections"></div>
+
+  <section class="panel">
+    <h3>Balance overview</h3>
+    <div style="overflow-x:auto"><table class="pr-tbl" id="balTbl"></table></div>
+  </section>
+
+  <section class="panel">
+    <h3>Things to confirm</h3>
+    <ul class="pr-list" id="flagList"></ul>
+  </section>
+
+  <section class="panel">
+    <h3>Coming next</h3>
+    <p class="muted">These still need a full specification (purchase price, activation, duration, cooldown, area covered).</p>
+    <div class="pr-chips" id="nextChips"></div>
+  </section>
+
+  <dialog id="weaponDlg">
+    <button class="pill dlg-close" id="weaponClose">Close</button>
+    <img class="wdlg-img" id="wdImg" alt="">
+    <h3 id="wdName"></h3>
+    <div class="map-sub" id="wdCat"></div>
+    <div id="wdMeta"></div>
+    <div class="dlg-section" id="wdInfo"></div>
+  </dialog>
+</template>
+
+<script src="js/layout.js"></script>
+<script src="js/proposed-data.js"></script>   <!-- defines BB_PROPOSED_* (proposed weapon / gear numbers) -->
+<script>
+const IMG_EXT = 'png';                          // images go in images/weapons/<image>.png (placeholder is shown until they exist)
+const META = window.BB_PROPOSED_META || {};
+const STATS = window.BB_PROPOSED_STATS || {};
+const GRENADES = window.BB_PROPOSED_GRENADES || {};
+const GEAR = window.BB_PROPOSED_GEAR || {};
+const REF = window.BB_PROPOSED_REF || {};
+const SECTIONS = window.BB_PROPOSED_SECTIONS || [];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = x => String(+Number(x).toFixed(2));
+const wImg = d => `images/weapons/${d.image}.${IMG_EXT}`;
+const fallback = `this.onerror=null;this.src='images/placeholder.png'`;
+const RARITY = ['Common', 'Rare', 'Epic', 'Legendary'];
+const range = ([a, b]) => (a === 0 && b === 0) ? '0' : (a === -b ? '±' + num(b) : num(a) + ' – ' + num(b));
+
+function find(id) {
+  if (STATS[id]) return ['gun', STATS[id]];
+  if (GRENADES[id] && !GRENADES[id].ref) return ['gren', GRENADES[id]];
+  if (GEAR[id]) return ['gear', GEAR[id]];
+  return [null, null];
+}
+
+// ---------- page ----------
+$('prIntro').textContent = META.intro || '';
+$('prUpdated').textContent = META.updated ? 'Last edited ' + META.updated : '';
+
+$('weaponSections').innerHTML = SECTIONS.map(([cat, ids]) => `
+  <section class="panel weapon-panel">
+    <h3>${esc(cat)}</h3>
+    <div class="weapon-grid">
+      ${ids.map(id => { const [k, d] = find(id); if (!k) return '';
+        return `<button class="weapon-tile" data-id="${esc(id)}">
+          <em class="wt-b wt-pop">Proposed</em>
+          <img src="${esc(wImg(d))}" alt="${esc(d.name)}" onerror="${fallback}">
+          <span>${esc(d.name)}</span>
+        </button>`; }).join('')}
+    </div>
+  </section>`).join('');
+
+$('balTbl').innerHTML = '<tr><th>Item</th><th>Main advantage</th><th>Main disadvantage</th></tr>' +
+  (window.BB_PROPOSED_BALANCE || []).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+$('flagList').innerHTML = (window.BB_PROPOSED_FLAGS || []).map(f => `<li>${f}</li>`).join('');
+$('nextChips').innerHTML = (window.BB_PROPOSED_NEXT || []).map(n => `<span>${esc(n)}</span>`).join('');
+
+// ---------- icons + rows ----------
+const ICON = {
+  rarity: '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3l-2 6 5 12 5-12-2-6"/>',
+  damage: '<path d="M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5z"/>',
+  head:   '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  limb:   '<path d="M8 3h8M10 3v8l-3 10M14 3v8l3 10"/>',
+  kill:   '<circle cx="12" cy="10" r="7"/><path d="M9 17v4h6v-4M9.5 10h.01M14.5 10h.01"/>',
+  mag:    '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M7 8h10M7 13h10"/>',
+  ammo:   '<path d="M5 21V11a2.5 2.5 0 015 0v10zM14 21V11a2.5 2.5 0 015 0v10zM5 17h5M14 17h5"/>',
+  rate:   '<path d="M3 7h9M3 12h13M3 17h7"/><path d="M16 8l5 4-5 4"/>',
+  spread: '<path d="M12 21L4 4M12 21l8-17M12 21V4"/>',
+  hrec:   '<path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
+  vrec:   '<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/>',
+  reload: '<path d="M20 12a8 8 0 11-2.6-5.9"/><path d="M20 4v5h-5"/>',
+  move:   '<path d="M3 12h14M13 6l6 6-6 6"/>',
+  scope:  '<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/>',
+  fall:   '<path d="M3 3v18h18"/><path d="M6 8l4 3 4 4 5 1"/>',
+  lock:   '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  fuse:   '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/>',
+  radius: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="2"/>',
+  vehicle:'<path d="M3 16V9l3-4h9l3 4h3v7zM3 16h18"/><circle cx="8" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  time:   '<path d="M6 3h12M6 21h12M7 3c0 6 10 6 10 9s-10 3-10 9M17 3c0 6-10 6-10 9"/>',
+  tick:   '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+  throwi: '<path d="M3 18c4-10 10-12 18-12M17 3l4 3-3 4"/>',
+  bounce: '<path d="M4 6c3 0 4 14 8 14s5-14 8-14"/>',
+  heal:   '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  fuel:   '<path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/>',
+  fire:   '<path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4 0-6 1-10z"/>',
+  mask:   '<path d="M4 9c0-3 3-5 8-5s8 2 8 5v3c0 4-3 8-8 8s-8-4-8-8z"/><circle cx="9" cy="11" r="1.5"/><circle cx="15" cy="11" r="1.5"/>'
+};
+const ico = k => `<svg class="wi-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ICON.rarity}</svg>`;
+const row = (k, label, val, sub) => `<div class="wi-row">${ico(k)}<span class="wi-lab">${label}</span><span class="wi-val">${val}${sub ? `<small>${sub}</small>` : ''}</span></div>`;
+const rarityRow = r => `<div class="wi-group"><div class="wi-row">${ico('rarity')}<span class="wi-lab">Rarity</span><span class="wi-val ${r == null ? 'rn' : 'r' + r}">${r == null ? 'To be decided' : RARITY[r]}</span></div></div>`;
+const fxList = d => d.mechanics && d.mechanics.length ? `<div class="wd-desc"><h4>How it works</h4></div><ul class="ws-fx">${d.mechanics.map(m => `<li>${m}</li>`).join('')}</ul>` : '';
+const descBlock = d => d.desc ? `<div class="wd-desc"><h4>Description</h4><p>${esc(d.desc)}</p></div>` : '';
+
+// ---------- damage falloff chart (same as the weapons page) ----------
+function niceStep(max, maxTicks) { for (const s of [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]) if (max / s <= maxTicks) return s; return 1000; }
+function chartSvg(s, mode) {
+  const mult = mode === 'head' ? s.crit : mode === 'limb' ? s.limb : 1;
+  const pts = s.ranges.map(([d, v]) => [d, v * mult]);
+  const maxD = pts[pts.length - 1][0], maxV = Math.max(...pts.map(p => p[1]));
+  const sx = niceStep(maxD, 6), sy = niceStep(maxV, 5);
+  const X = Math.ceil(maxD / sx) * sx, Y = Math.ceil(maxV / sy) * sy;
+  const W = 360, H = 215, L = 34, R = 12, T = 12, B = 30, pw = W - L - R, ph = H - T - B;
+  const px = d => L + d / X * pw, py = v => T + ph - v / Y * ph;
+  let g = '';
+  for (let v = 0; v <= Y; v += sy) g += `<line class="wc-grid" x1="${L}" x2="${W - R}" y1="${py(v)}" y2="${py(v)}"/><text class="wc-axis" x="${L - 6}" y="${py(v) + 3}" text-anchor="end">${num(v)}</text>`;
+  for (let d = 0; d <= X; d += sx) g += `<line class="wc-grid" x1="${px(d)}" x2="${px(d)}" y1="${T}" y2="${T + ph}"/><text class="wc-axis" x="${px(d)}" y="${T + ph + 14}" text-anchor="middle">${num(d)}</text>`;
+  let path = `M${px(0)} ${py(pts[0][1])}`;
+  pts.forEach(([d], i) => { path += ` L${px(d)} ${py(pts[i][1])}`; if (pts[i + 1]) path += ` L${px(d)} ${py(pts[i + 1][1])}`; });
+  const dots = [[0, pts[0][1], 'Starts at ' + num(pts[0][1])]].concat(pts.map(([d, v]) => [d, v, `Up to ${num(d)}: ${num(v)}`]))
+    .map(([d, v, t]) => `<rect class="wc-pt" x="${px(d) - 3}" y="${py(v) - 3}" width="6" height="6"><title>${t} damage</title></rect>`).join('');
+  return `<svg class="wc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Damage falloff chart">${g}<path class="wc-line" d="${path}"/>${dots}
+    <text class="wc-cap" x="${L + pw / 2}" y="${H - 4}" text-anchor="middle">Distance</text></svg>`;
+}
+function chartBlock(s, mode) {
+  const tabs = [['body', 'Body'], ['head', 'Headshot'], ['limb', 'Limb']].map(([m, l]) => `<button type="button" data-wc="${m}" class="${m === mode ? 'on' : ''}">${l}</button>`).join('');
+  const per = s.fuel ? 'Damage per second of spray' : 'Damage per hit';
+  return `<div class="wc-head"><h4>${ico('fall')}Damage falloff</h4><div class="wc-tabs">${tabs}</div></div>${chartSvg(s, mode)}
+    <p class="ws-note">${per} by distance. It steps down at the end of each range.</p>`;
+}
+
+// ---------- guns ----------
+function killRow(s) {                              // shots to kill a 100 HP player and a 150 HP player (100 + 50 vest)
+  const top = s.ranges[0][1], sh = (hp, d) => Math.ceil(hp / d);
+  const t = hp => `${sh(hp, top)} body · ${sh(hp, top * s.crit)} head · ${sh(hp, top * s.limb)} limb`;
+  return row('kill', 'Shots to kill', t(100), `close range, 100 health · with a vest (150 HP): ${t(150)}`);
+}
+function flameTtk(s, d) {                          // seconds of spray to kill 100 HP: direct damage, plus burning once ignited
+  const { ignite, dps } = s.burn;
+  if (d * ignite >= 100) return 100 / d;
+  return ignite + (100 - d * ignite) / (d + dps);
+}
+function cmpHtml(s, r) {
+  const L = [['Reload / chamber', x => x.reload ? num(x.reload) + ' s' : '–'], ['Movement speed', x => '×' + num(x.movement)], ['Aim movement speed', x => '×' + num(x.aimMove)],
+    ['Aim field of view', x => num(x.aimFov) + '°'], ['Spread (aiming / hip)', x => num(x.aimSpread) + ' / ' + num(x.spread)], ['Horizontal recoil', x => range(x.yaw)], ['Vertical recoil', x => range(x.pitch)]];
+  let diff = 0;
+  const body = L.map(([lab, f]) => { const a = f(s), b = f(r), ch = a !== b; if (ch) diff++; return `<tr><td>${lab}</td><td${ch ? ' class="chg"' : ''}>${a}</td><td>${b}</td></tr>`; }).join('');
+  const verdict = diff === 0 ? `Every handling stat matches the ${esc(r.name)}, so it is <b>not</b> more maneuverable than it.`
+    : `${diff} of ${L.length} handling stats differ from the ${esc(r.name)} (highlighted).`;
+  return `<details class="wd-tbl" open><summary>Compare with the ${esc(r.name)}</summary>
+    <table class="ws-table"><tr><th>Stat</th><th>This</th><th>${esc(r.name)}</th></tr>${body}</table><p class="pr-verdict">${verdict}</p></details>`;
+}
+function launcherBox(s, sel) {                     // selected grenade: hand-thrown vs launched
+  const g = GRENADES[sel]; if (!g) return '';
+  const F = [['Fuse', g.fuse != null ? (g.impact ? 'On impact' : num(g.fuse) + ' s') : null, null],
+    ['Radius', g.radius, null], ['Center damage', g.damage, null], ['Vehicle damage', g.vehicle, null], ['Falloff exponent', g.falloff, null],
+    ['Damage per tick', g.tick, null], ['Effect duration', g.duration != null ? num(g.duration) + ' s' : null, null],
+    ['Throw / projectile speed', g.throwSpeed != null ? num(g.throwSpeed) : 'not set', num(s.projectile)], ['Bounciness', g.bounce, null]];
+  const body = F.filter(([, a]) => a != null).map(([lab, a, b]) => {
+    const l = b == null ? (typeof a === 'number' ? num(a) : a) : b, h = typeof a === 'number' ? num(a) : a;
+    return `<tr><td>${lab}</td><td>${h}</td><td${b != null ? ' class="chg"' : ''}>${l}</td></tr>`; }).join('');
+  return `<table class="ws-table"><tr><th>${esc(g.name)}</th><th>Hand-thrown</th><th>Launched</th></tr>${body}</table>
+    <p class="ws-note">Only the speed changes. Everything else is inherited from the grenade you have equipped.</p>`;
+}
+function gunHtml(id, s, mode) {
+  const top = s.ranges ? s.ranges[0][1] : 0, fl = !!s.fuel, R = [], G2 = [];
+  if (s.ranges) {
+    R.push(row(fl ? 'fire' : 'damage', fl ? 'Direct damage' : 'Damage', num(top), fl ? 'per second, point blank' : 'close range'));
+    R.push(row('head', 'Headshot multiplier', '×' + num(s.crit), s.crit === 1 ? 'no headshot bonus' : num(top * s.crit) + ' close range'));
+    R.push(row('limb', 'Limb multiplier', '×' + num(s.limb), num(top * s.limb) + ' close range'));
+    if (!fl) R.push(killRow(s));
+  }
+  if (s.vehicleDmg != null) R.push(row('vehicle', 'Damage to tanks', num(s.vehicleDmg), `×${num(s.vehicleMult)}, any hit location`));
+  if (s.mag != null) R.push(row('mag', s.bolt ? 'Chamber' : 'Magazine capacity', s.mag, s.bolt ? 'single bolt, no magazine' : ''));
+  if (s.reserve != null) R.push(row('ammo', 'Reserve ammo', s.reserve, s.total ? `${s.total} grenades in total` : ''));
+  if (s.rateLabel) R.push(row('rate', 'Fire rate', s.rateLabel[0], s.rateLabel[1]));
+  if (s.projectile) R.push(row('throwi', 'Projectile speed', num(s.projectile), 'about double a hand throw (20 – 25)'));
+
+  if (s.spread != null) G2.push(row('spread', 'Spread', num(s.spread), 'aiming ' + num(s.aimSpread)));
+  if (s.yaw) G2.push(row('hrec', 'Horizontal recoil', range(s.yaw)), row('vrec', 'Vertical recoil', range(s.pitch)));
+  if (s.reload) G2.push(row('reload', s.reloadLabel || 'Reload time', num(s.reload) + ' s'));
+  G2.push(row('move', 'Movement speed', '×' + num(s.movement)));
+  if (s.fireMove) G2.push(row('move', 'Movement while firing', '×' + num(s.fireMove)));
+  if (s.turnFire) G2.push(row('hrec', 'Turn speed while firing', '×' + num(s.turnFire) + (s.turnFireSuggested ? '<span class="pr-tag">suggested</span>' : ''), 'forces you to release to re-aim'));
+  G2.push(row('move', 'Aim movement speed', '×' + num(s.aimMove)));
+  G2.push(row('scope', 'Aim field of view', num(s.aimFov) + '°', (s.scope ? 'scoped' : 'lower = more zoom') + ' · normal view 70°'));
+
+  let fuel = '';
+  if (fl) {
+    const f = s.fuel, b = s.burn, ttk0 = flameTtk(s, top), ttk1 = flameTtk(s, s.ranges[1][1]), tank = f.cap / f.use;
+    fuel = `<div class="wi-group">${[
+      row('fuel', 'Fuel tank', num(f.cap), `lasts ${num(tank)} s of continuous spray`),
+      row('ammo', 'Reserve fuel', num(f.reserve)),
+      row('fuel', 'Fuel use', num(f.use) + ' / s', 'while the button is held'),
+      row('reload', 'Fuel regeneration', num(f.regen) + ' / s', `starts ${num(f.delay)} s after you stop, drawn from reserve`),
+      row('radius', 'Effective range', num(s.effRange), 'maximum ' + num(s.maxRange))].join('')}</div>
+      <div class="wi-group">${[
+      row('fire', 'Burning damage', num(b.dps) + ' HP / s', `${num(b.duration)} s = ${num(b.dps * b.duration)} HP, refreshed on re-hit`),
+      row('time', 'Ignition', num(b.ignite) + ' s', 'of continuous exposure'),
+      row('kill', 'Time to kill (point blank)', num(ttk0) + ' s', `spray + burning, 100 health · tank holds ${num(tank)} s${ttk0 > tank ? ', so burning finishes the job' : ''}`),
+      row('kill', `Time to kill (up to ${num(s.ranges[1][0])})`, num(ttk1) + ' s', ttk1 > tank ? 'needs a refuel pause or the burn to finish' : '')].join('')}</div>`;
+  }
+  const cmp = s.compare && REF[s.compare] ? cmpHtml(s, REF[s.compare]) : '';
+  const lnch = s.launcher ? `<div class="wc-head"><h4>${ico('throwi')}Launched grenade</h4></div>
+    <label class="pr-sel">Equipped grenade <select id="lnSel">${Object.entries(GRENADES).map(([k, g]) => `<option value="${esc(k)}">${esc(g.name)}</option>`).join('')}</select></label>
+    <div id="lnBox">${launcherBox(s, Object.keys(GRENADES)[0])}</div>` : '';
+  const chart = s.ranges ? chartBlock(s, mode) : '';
+  const tbl = s.ranges ? `<details class="wd-tbl"><summary>Damage table</summary><table class="ws-table"><tr><th>Range</th><th>Body</th><th>Headshot</th><th>Limb</th></tr>${
+    s.ranges.map(([dist, d]) => `<tr><td>Up to ${num(dist)}</td><td>${num(d)}</td><td>${num(d * s.crit)}</td><td>${num(d * s.limb)}</td></tr>`).join('')}</table></details>` : '';
+  return rarityRow(s.rarity) + `<div class="wi-group">${R.join('')}</div><div class="wi-group">${G2.join('')}</div>${fuel}${lnch}${chart}${tbl}${cmp}${fxList(s)}${descBlock(s)}`;
+}
+
+// ---------- grenades ----------
+function grenadeHtml(g) {
+  const E = [];
+  if (g.damage != null) E.push(row('damage', 'Blast damage', num(g.damage), 'at the center'));
+  if (g.vehicle != null) E.push(row('vehicle', 'Damage to vehicles', num(g.vehicle)));
+  if (g.tick != null) E.push(row('tick', 'Damage per second', num(g.tick), 'to everyone inside'));
+  if (g.duration != null) E.push(row('time', 'Effect duration', num(g.duration) + ' s'));
+  if (g.falloff != null) E.push(row('fall', 'Falloff exponent', num(g.falloff), 'damage drops toward the edge'));
+  if (g.mask != null) E.push(row('mask', 'Gas mask protection', Math.round(g.mask * 100) + '%'));
+  return rarityRow(g.rarity) + `<div class="wi-group">${row('lock', 'Unlocks at level', g.level != null ? g.level : 'To be decided', g.xp === 0 ? 'from the start' : '')}${row('ammo', 'Maximum carry', g.carry)}</div>
+    <div class="wi-group">${row('fuse', 'Fuse', g.impact ? 'On impact' : num(g.fuse) + ' s', g.impact ? 'no delay' : '')}${row('radius', 'Radius', num(g.radius))}${E.join('')}</div>
+    ${g.throwSpeed != null ? `<div class="wi-group">${row('throwi', 'Throw speed', num(g.throwSpeed))}${row('bounce', 'Bounciness', num(g.bounce))}</div>` : ''}
+    ${fxList(g)}${descBlock(g)}`;
+}
+function gearHtml(e) {
+  return rarityRow(e.rarity) + `<div class="wi-group">${e.rows.map(([k, l, v, sub]) => row(k, l, v, sub)).join('')}</div>${fxList(e)}${descBlock(e)}`;
+}
+
+// ---------- details popup ----------
+const dlg = $('weaponDlg');
+let curId = null, curMode = 'body';
+function renderGun() {
+  const s = STATS[curId], keep = dlg.scrollTop, sel = $('lnSel') ? $('lnSel').value : null;
+  $('wdInfo').innerHTML = gunHtml(curId, s, curMode);
+  if (sel && $('lnSel')) $('lnSel').value = sel, $('lnBox').innerHTML = launcherBox(s, sel);
+  dlg.scrollTop = keep;
+}
+document.querySelectorAll('.weapon-tile').forEach(t => t.onclick = () => {
+  const id = t.dataset.id, [k, d] = find(id); if (!k) return;
+  curId = id; curMode = 'body';
+  const img = $('wdImg');
+  img.onerror = () => { img.onerror = null; img.src = 'images/placeholder.png'; };
+  img.src = wImg(d); img.alt = d.name;
+  $('wdName').textContent = d.name;
+  $('wdCat').textContent = [d.type || (k === 'gren' ? 'Grenade' : ''), d.cat].filter(Boolean).join(' · ');
+  $('wdMeta').innerHTML = '<span class="pr-flag">Proposed</span> not in the game yet, numbers can still change';
+  if (k === 'gun') renderGun(); else $('wdInfo').innerHTML = k === 'gren' ? grenadeHtml(d) : gearHtml(d);
+  dlg.showModal(); dlg.scrollTop = 0;
+});
+$('wdInfo').addEventListener('click', e => {
+  const w = e.target.closest('[data-wc]');
+  if (w && curId && STATS[curId]) { curMode = w.dataset.wc; renderGun(); }
+});
+$('wdInfo').addEventListener('change', e => {
+  if (e.target.id === 'lnSel' && curId) $('lnBox').innerHTML = launcherBox(STATS[curId], e.target.value);
+});
+$('weaponClose').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+</script>
+</body>
+</html>
