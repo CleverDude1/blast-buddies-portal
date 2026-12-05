@@ -6,7 +6,8 @@
 
 window.BB_PROPOSED_META = {
   intro: 'Ideas for new weapons and gear. None of this is in the game yet: every number is a proposal that can still change.',
-  updated: '2026-12-04'
+  updated: '2026-12-04',
+  mode: 'Ground War'   // every proposal below is for this game mode only; give one item its own "mode: '...'" to override
 };
 
 // page layout: [section title, [ids in display order]]
