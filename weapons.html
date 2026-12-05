@@ -75,6 +75,19 @@
 .sk-card{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .sk-dot{width:34px;height:34px;border-radius:10px;flex:none;border:1px solid rgba(255,255,255,.18)}
 .sk-card b{display:block;font-size:14px}.sk-card small{color:var(--muted);font-size:12px}
+/* attachment picker + stat changes */
+.at-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 6px;font-size:12px;color:var(--muted)}
+.at-tools input{width:90px;margin-left:6px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--text,#fff);font:inherit}
+.at-reset{border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--muted);border-radius:999px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+.at-pills{display:flex;flex-wrap:wrap;gap:6px}
+.at-pill{border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--text,#fff);border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-align:left;line-height:1.25}
+.at-pill small{display:block;font-size:10px;font-weight:500;color:var(--muted)}
+.at-pill.on{background:var(--gold);border-color:var(--gold);color:#10150c}.at-pill.on small{color:#3b3a1f}
+.at-pill:disabled{opacity:.35;cursor:not-allowed}
+.at-eff{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0;min-height:22px;font-size:12px;color:var(--muted)}
+.wi-d{display:block;font-size:11px;font-weight:700;margin-top:1px}.wi-d i{font-style:normal;font-weight:500;color:var(--muted)}
+.wi-d.good{color:#6fe38a}.wi-d.bad{color:#ff8f8f}
+
 
 
 </style>
@@ -237,7 +250,7 @@ const ICON = {
   stab:   '<path d="M5 19L19 5M14 5h5v5M5 19l-1 1M7 15l2 2"/>'
 };
 const ico = k => `<svg class="wi-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
-const row = (k, label, val, sub) => `<div class="wi-row">${ico(k)}<span class="wi-lab">${label}</span><span class="wi-val${k === 'rarity' ? ' r' + val[0] : ''}">${k === 'rarity' ? val[1] : val}${sub ? `<small>${sub}</small>` : ''}</span></div>`;
+const row = (k, label, val, sub, delta) => `<div class="wi-row">${ico(k)}<span class="wi-lab">${label}</span><span class="wi-val${k === 'rarity' ? ' r' + val[0] : ''}">${k === 'rarity' ? val[1] : val}${sub ? `<small>${sub}</small>` : ''}${delta || ''}</span></div>`;
 const RARITY = ['Common', 'Rare', 'Epic', 'Legendary'];
 const range = ([a, b]) => (a === 0 && b === 0) ? '0' : (a === -b ? '±' + num(b) : num(a) + ' – ' + num(b));
 
@@ -249,7 +262,8 @@ function effectsHtml(s) {
   const fx = [];
   if (s.dot) fx.push(`<b>Burn:</b> ${num(s.dot.tickDamage)} damage every ${num(s.dot.tickInterval)} s for ${num(s.dot.duration)} s`);
   if (s.slow) fx.push(`<b>Slow:</b> target movement ×${num(s.slow.multiplier)} for ${num(s.slow.duration)} s`);
-  if (s.charge) fx.push(`<b>Draw:</b> ${num(s.charge.duration)} s to draw; holding the draw up to ${num(s.charge.damageHoldDuration)} s gives ×${num(s.charge.damageMultiplier)} damage`);
+  if (s.charge) fx.push(`<b>Draw:</b> ${num(s.charge.duration)} s to draw; holding the draw up to ${num(s.charge.damageHoldDuration)} s gives ×${num(s.charge.damageMultiplier)} damage; movement ×${num(s.charge.movement)} while drawing`);
+  if (s.suppressed) fx.push('<b>Suppressed:</b> you stay off the enemy radar when you fire');
   if (s.projectile) fx.push(`<b>Rocket:</b> speed ${num(s.projectile.speed)}, blast radius ${num(s.projectile.radius)}, ${num(s.projectile.vehicleDamage)} damage to vehicles`);
   return fx.length ? `<ul class="ws-fx">${fx.map(f => `<li>${f}</li>`).join('')}</ul>` : '';
 }
@@ -291,35 +305,74 @@ function describe(n, s) {
   return out.join(' ');
 }
 
-function statsHtml(n, s, mode) {
-  if (s.melee) return meleeHtml(n, s, mode);
-  const k = killShots(s);
-  const dmg = s.pellets ? `${s.pellets} × ${num(s.ranges[0][1])}` : num(s.ranges[0][1]);
-  const rate = s.burst ? [num(s.fireRate * 60), `bursts / min (${s.burst} shots)`] : [num(s.fireRate * 60), 'RPM'];
-  const rows = tbl => tbl.join('');
-  const table = s.ranges.map(([dist, d]) => `<tr><td>Up to ${num(dist)}</td><td>${num(d)}</td><td>${num(d * s.crit)}</td><td>${num(d * s.limb)}</td></tr>`).join('');
+// How the game applies attachments (same rules as the game client): multipliers from the chosen options are combined, then applied.
+function applyAtt(s, sel) {
+  const ALL = window.BB_ATTACHMENTS || [];
+  const chosen = (s.slots || []).map(sl => ALL.find(a => a.slot === sl && a.option === sel[sl])).filter(Boolean);
+  if (!chosen.length) return s;
+  const h = { magSize: 1, reserveAmmo: 1, movement: 1, aimMovement: 1, spread: 1, aimFov: 1, recoil: 1, range: 1, fireRate: 1, damage: 1, meleeRadius: 1, drawTime: 1, drawDamage: 1, drawMovement: 1 };
+  chosen.forEach(a => Object.entries(a.mods).forEach(([k, v]) => { h[k] *= v; }));
+  const e = JSON.parse(JSON.stringify(s));
+  if (s.mag) {                                      // bigger magazines also slow the reload (up to +25%)
+    e.mag = Math.max(1, Math.round(s.mag * h.magSize));
+    const p = Math.max(0, e.mag / s.mag - 1);
+    e.reload = s.reload * (1 + Math.min(0.25, p / 0.6 * 0.25));
+  }
+  e.reserve = Math.round(s.reserve * h.reserveAmmo);
+  e.fireRate = s.fireRate * h.fireRate;
+  e.movement = s.movement * h.movement;
+  e.aimMove = s.aimMove * h.aimMovement;
+  e.spread = s.spread * h.spread;
+  if (h.range !== 1 || h.damage !== 1) e.ranges = s.ranges.map(([d, v]) => [d * h.range, v * h.damage]);
+  const pel = chosen.find(a => a.pellets); if (pel) e.pellets = pel.pellets;
+  if (chosen.some(a => a.suppressed)) e.suppressed = true;
+  if (s.melee) {
+    e.melee.range = s.melee.range * h.range; e.melee.radius = s.melee.radius * h.meleeRadius;
+    if (chosen.some(a => a.multiHit)) e.melee.multiHit = true;
+    const bs = chosen.find(a => a.backstab); if (bs) e.melee.backstab = bs.backstab;
+  }
+  if (s.charge) { e.charge.damageHoldDuration = s.charge.damageHoldDuration * h.drawTime; e.charge.damageMultiplier = s.charge.damageMultiplier * h.drawDamage; e.charge.movement = s.charge.movement * h.drawMovement; }
+  if (h.aimFov !== 1) e.aimFov = (s.aimFov || 55) * h.aimFov;
+  if (h.recoil !== 1) { e.pitch = s.pitch.map(v => v * h.recoil); e.yaw = s.yaw.map(v => v * h.recoil); }
+  return e;
+}
+// small "+0.11 (was 1.1)" note under a stat; lower = better when o.lower
+function dlt(a, b, o = {}) {
+  const d = b - a; if (Math.abs(d) < 0.005) return '';
+  const good = o.lower ? d < 0 : d > 0, u = o.unit || '';
+  return `<small class="wi-d ${good ? 'good' : 'bad'}">${d > 0 ? '+' : ''}${num(d)}${u} <i>was ${num(a)}${u}</i></small>`;
+}
+
+function statsHtml(n, s, e, mode) {
+  const k = killShots(e), k0 = killShots(s);
+  const tot = x => x.ranges[0][1] * (x.pellets || 1);
+  const dmg = e.pellets ? `${e.pellets} × ${num(e.ranges[0][1])}` : num(e.ranges[0][1]);
+  const rate = e.burst ? [num(e.fireRate * 60), `bursts / min (${e.burst} shots)`] : [num(e.fireRate * 60), 'RPM'];
+  const mx = r => Math.max(Math.abs(r[0]), Math.abs(r[1]));
+  const fov = x => x.aimFov || 55;
+  const table = e.ranges.map(([dist, d]) => `<tr><td>Up to ${num(dist)}</td><td>${num(d)}</td><td>${num(d * e.crit)}</td><td>${num(d * e.limb)}</td></tr>`).join('');
   return `<div class="wi-group">${row('rarity', 'Rarity', [s.rarity, RARITY[s.rarity] || 'Rarity ' + s.rarity])}</div>
-    <div class="wi-group">${rows([
-      row('damage', 'Damage', dmg, s.pellets ? 'per pellet, close range' : 'close range'),
-      row('head', 'Headshot multiplier', '×' + num(s.crit)),
-      row('limb', 'Limb multiplier', '×' + num(s.limb)),
-      row('kill', 'Shots to kill', `${k.body} body · ${k.head} head`, 'close range, 100 health'),
-      row('mag', 'Magazine capacity', s.mag),
-      row('ammo', 'Reserve ammo', s.reserve ? s.reserve : 'None'),
-      row('rate', 'Fire rate', rate[0], rate[1])])}</div>
-    <div class="wi-group">${rows([
-      row('spread', 'Spread', num(s.spread), 'aiming ' + num(s.aimSpread)),
-      row('hrec', 'Horizontal recoil', range(s.yaw)),
-      row('vrec', 'Vertical recoil', range(s.pitch)),
-      row('reload', 'Reload time', s.reload ? num(s.reload) + ' s' : 'None'),
-      row('move', 'Movement speed', '×' + num(s.movement)),
-      row('scope', 'Scope', s.scope ? 'Yes' : 'No')])}</div>
-    ${effectsHtml(s)}
-    <div id="wcBox">${chartBlock(s, mode)}</div>
-    ${attachmentsHtml(s)}
+    <div class="wi-group">${[
+      row('damage', 'Damage', dmg, e.pellets ? 'per pellet, close range' : 'close range', dlt(tot(s), tot(e))),
+      row('head', 'Headshot multiplier', '×' + num(e.crit)),
+      row('limb', 'Limb multiplier', '×' + num(e.limb)),
+      row('kill', 'Shots to kill', `${k.body} body · ${k.head} head`, 'close range, 100 health', dlt(k0.body, k.body, { lower: true })),
+      row('mag', 'Magazine capacity', e.mag, '', dlt(s.mag, e.mag)),
+      row('ammo', 'Reserve ammo', e.reserve ? e.reserve : 'None', '', dlt(s.reserve, e.reserve)),
+      row('rate', 'Fire rate', rate[0], rate[1])].join('')}</div>
+    <div class="wi-group">${[
+      row('spread', 'Spread', num(e.spread), 'aiming ' + num(e.aimSpread), dlt(s.spread, e.spread, { lower: true })),
+      row('hrec', 'Horizontal recoil', range(e.yaw), '', dlt(mx(s.yaw), mx(e.yaw), { lower: true })),
+      row('vrec', 'Vertical recoil', range(e.pitch), '', dlt(mx(s.pitch), mx(e.pitch), { lower: true })),
+      row('reload', 'Reload time', e.reload ? num(e.reload) + ' s' : 'None', '', dlt(s.reload, e.reload, { lower: true, unit: ' s' })),
+      row('move', 'Movement speed', '×' + num(e.movement), '', dlt(s.movement, e.movement)),
+      row('move', 'Aim movement speed', '×' + num(e.aimMove), '', dlt(s.aimMove, e.aimMove)),
+      row('scope', 'Aim field of view', num(fov(e)) + '°', s.scope ? 'scoped · normal view 70°' : 'lower = more zoom · normal view 70°', dlt(fov(s), fov(e), { lower: true, unit: '°' }))].join('')}</div>
+    ${effectsHtml(e)}
+    ${chartBlock(e, mode)}
     <details class="wd-tbl"><summary>Damage table</summary>
       <table class="ws-table"><tr><th>Range</th><th>Body</th><th>Headshot</th><th>Limb</th></tr>${table}</table></details>
-    <div class="wd-desc"><h4>Description</h4><p>${esc(describe(n, s))}</p></div>
+    <div class="wd-desc"><h4>Description</h4><p>${esc(describe(n, e))}</p></div>
     <p class="ws-note" style="margin-top:12px">Spread and recoil are raw game values: lower is steadier, so they are best used to compare guns.</p>`;
 }
 
@@ -331,16 +384,24 @@ function modChip(k, m) {
   if (k === 'aimFov') { pct = Math.round((1 / m - 1) * 100); good = pct > 0; }          // a smaller field of view means more zoom
   return `<span class="at-chip ${good ? 'good' : 'bad'}">${pct > 0 ? '+' : ''}${pct}% ${MODLAB[k] || k}</span>`;
 }
-function attachmentsHtml(s) {
+const selMap = {};                                   // chosen attachments per weapon: selMap['Assault'] = { slot: option }
+const optText = a => Object.entries(a.mods).map(([k, m]) => modChip(k, m)).join('') + (a.perk ? `<span class="at-chip perk">${esc(a.perk)}</span>` : '');
+const optPlain = a => Object.entries(a.mods).map(([k, m]) => { let p = Math.round((m - 1) * 100); if (k === 'aimFov') p = Math.round((1 / m - 1) * 100); return `${p > 0 ? '+' : ''}${p}% ${MODLAB[k] || k}`; }).concat(a.perk ? [a.perk] : []).join(', ');
+function effLine(sl, key) {
+  const a = (window.BB_ATTACHMENTS || []).find(x => x.slot === sl && x.option === (selMap[key] || {})[sl]);
+  return a ? optText(a) + (a.replaces ? '<span class="at-chip">replaces standard part</span>' : '') : 'Standard: no changes';
+}
+function attSelectorHtml(key, s) {
   const SL = window.BB_ATTACHMENT_SLOTS || {}, ALL = window.BB_ATTACHMENTS || [];
-  if (!s.slots || !s.slots.length) return '';
-  const groups = s.slots.map(sl => {
-    const o = ALL.filter(a => a.slot === sl); if (!o.length) return '';
-    return `<div class="at-slot"><div class="at-title">${esc(SL[sl] || 'Slot ' + sl)}</div>${o.map(a => `<div class="at-row">
-      <div class="at-name">${esc(a.name)}${a.replaces ? ' <em>replaces standard</em>' : ''}<small>${a.kills.toLocaleString()} kills</small></div>
-      <div class="at-mods">${Object.entries(a.mods).map(([k, m]) => modChip(k, m)).join('')}${a.perk ? `<span class="at-chip perk">${esc(a.perk)}</span>` : ''}</div></div>`).join('')}</div>`;
-  }).join('');
-  return groups ? `<div class="wd-desc"><h4>Attachments</h4>${groups}<p class="ws-note">Kills are kills with this weapon. Effects are the game's own multipliers; green is an improvement, red a trade-off.</p></div>` : '';
+  const slots = (s.slots || []).filter(sl => ALL.some(a => a.slot === sl)); if (!slots.length) return '';
+  const sel = selMap[key] || {};
+  return `<div class="wd-desc at-box"><h4>Attachments</h4>
+    <div class="at-tools"><label>Kills with this weapon <input id="atKills" type="number" min="0" inputmode="numeric" placeholder="any"></label><button type="button" class="at-reset" id="atReset">Reset</button></div>
+    ${slots.map(sl => `<div class="at-slot"><div class="at-title">${esc(SL[sl] || 'Slot ' + sl)}</div>
+      <div class="at-pills"><button type="button" class="at-pill${sel[sl] ? '' : ' on'}" data-slot="${sl}" data-opt="0" data-kills="0">Standard</button>${ALL.filter(a => a.slot === sl).map(a =>
+        `<button type="button" class="at-pill${sel[sl] === a.option ? ' on' : ''}" data-slot="${sl}" data-opt="${a.option}" data-kills="${a.kills}" title="${esc(optPlain(a))}">${esc(a.name)}<small>${a.kills.toLocaleString()} kills</small></button>`).join('')}</div>
+      <div class="at-eff" id="atEff${sl}">${effLine(sl, key)}</div></div>`).join('')}
+    <p class="ws-note">Pick one option per slot and the stats below update, using the game's own rules. Green is an improvement, red a trade-off, and "was" is the standard value. Enter your kills to grey out what you haven't unlocked yet.</p></div>`;
 }
 
 // ---------- weapon skins ----------
@@ -356,25 +417,21 @@ function attachmentsHtml(s) {
   $('skinNote').textContent = BP.ends ? `The season ${BP.season} battle pass ends ${new Date(BP.ends).toUTCString().slice(5, 16)} (per the game client). Skin colors shown are the game's accent colors, not previews.` : '';
 })();
 
-function bladesHtml(s) {
-  if (!s.blades || !s.blades.length) return '';
-  return `<div class="wd-desc"><h4>Blades</h4><ul class="ws-fx">${s.blades.map(b => `<li><b>${esc(b.name)}</b> (${b.kills} knife kills): ${esc(b.note)}</li>`).join('')}</ul></div>`;
-}
-function meleeHtml(n, s, mode) {
-  const hits = Math.ceil(100 / s.ranges[0][1]);
+function meleeHtml(n, s, e, mode) {
+  const d = e.ranges[0][1], hits = Math.ceil(100 / d), hits0 = Math.ceil(100 / s.ranges[0][1]);
+  const rows = [
+    row('damage', 'Damage', num(d), 'per hit, no headshot bonus', dlt(s.ranges[0][1], d)),
+    row('kill', 'Hits to kill', hits, '100 health', dlt(hits0, hits, { lower: true }))];
+  if (e.melee.backstab) rows.push(row('stab', 'Backstab damage', num(d * e.melee.backstab), `×${num(e.melee.backstab)}, enough for a one-hit kill`));
+  rows.push(row('rate', 'Attack speed', num(e.fireRate), 'attacks / s', dlt(s.fireRate, e.fireRate)),
+    row('reach', 'Reach', num(e.melee.range), '', dlt(s.melee.range, e.melee.range)),
+    row('spread', 'Swing width', num(e.melee.radius), e.melee.multiHit ? 'hits every target in the swing' : '', dlt(s.melee.radius, e.melee.radius)),
+    row('lift', 'Lunge distance', num(e.melee.lunge)),
+    row('move', 'Movement speed', '×' + num(e.movement), '', dlt(s.movement, e.movement)));
   return `<div class="wi-group">${row('rarity', 'Rarity', [s.rarity, RARITY[s.rarity] || 'Rarity ' + s.rarity])}</div>
-    <div class="wi-group">${[
-      row('damage', 'Damage', num(s.ranges[0][1]), 'per hit, no headshot bonus'),
-      row('kill', 'Hits to kill', hits, '100 health'),
-      row('stab', 'Backstab (Serrated Edge)', num(s.ranges[0][1] * 1.4), 'enough for a one-hit kill'),
-      row('rate', 'Attack speed', num(s.fireRate), 'attacks / s'),
-      row('reach', 'Reach', num(s.melee.range)),
-      row('spread', 'Swing width', num(s.melee.radius)),
-      row('lift', 'Lunge distance', num(s.melee.lunge)),
-      row('move', 'Movement speed', '×' + num(s.movement))].join('')}</div>
-    ${attachmentsHtml(s)}
-    <div class="wd-desc"><h4>Description</h4><p>${esc(`${wLabel(n)} hits for ${num(s.ranges[0][1])} damage within ${num(s.melee.range)} and lunges forward ${num(s.melee.lunge)} as you swing. Two hits kill. It has no ammo and you move ×${num(s.movement)} faster while holding it.`)}</p></div>
-    <p class="ws-note" style="margin-top:12px">Blade bonuses are shown as the game lists them (multipliers). The knife does not get a headshot or limb modifier.</p>`;
+    <div class="wi-group">${rows.join('')}</div>
+    <div class="wd-desc"><h4>Description</h4><p>${esc(`${wLabel(n)} hits for ${num(d)} damage within ${num(e.melee.range)} and lunges forward ${num(e.melee.lunge)} as you swing. It takes ${hits} hit${hits === 1 ? '' : 's'} to kill. It has no ammo and you move ×${num(e.movement)} while holding it.`)}</p></div>
+    <p class="ws-note" style="margin-top:12px">The knife does not get a headshot or limb modifier.</p>`;
 }
 
 function grenadeDescribe(g) {
@@ -409,10 +466,16 @@ function grenadeHtml(n, g) {
 
 // ---------- details popup ----------
 const dlg = $('weaponDlg');
-let curKey = null;
+let curKey = null, curMode = 'body';
+function renderStats() {                           // re-draws only the stats; the attachment picker stays as it is
+  const s = STATS[curKey]; if (!s) return;
+  const e = applyAtt(s, selMap[curKey] || {}), keep = dlg.scrollTop;
+  $('wsBox').innerHTML = s.melee ? meleeHtml(curKey, s, e, curMode) : statsHtml(curKey, s, e, curMode);
+  dlg.scrollTop = keep;
+}
 document.querySelectorAll('.weapon-tile').forEach(t => t.onclick = () => {
   const n = t.dataset.name, s = STATS[n], g = GRENADES[n];
-  curKey = s ? n : null;
+  curKey = s ? n : null; curMode = 'body';
   const img = $('wdImg');
   img.onerror = () => { img.onerror = null; img.src = 'images/placeholder.png'; };
   img.src = wImg(n);
@@ -425,13 +488,36 @@ document.querySelectorAll('.weapon-tile').forEach(t => t.onclick = () => {
     pop && pop.top === n ? '<b>Most popular</b> weapon among top players' : '',
     c ? `Main weapon of ${c} of ${pop.total} players on the top-50 boards` : ''
   ].filter(Boolean).join('<br>');
-  $('wdInfo').innerHTML = (s ? statsHtml(n, s, 'body') : g ? grenadeHtml(n, g) : '') + (INFO[n] ? `<div class="wd-desc"><p>${INFO[n]}</p></div>` : (s || g ? '' : 'More information coming soon.'));
+  const extra = INFO[n] ? `<div class="wd-desc"><p>${INFO[n]}</p></div>` : '';
+  if (s) { $('wdInfo').innerHTML = attSelectorHtml(n, s) + '<div id="wsBox"></div>' + extra; renderStats(); }
+  else if (g) $('wdInfo').innerHTML = grenadeHtml(n, g) + extra;
+  else $('wdInfo').innerHTML = extra || 'More information coming soon.';
   dlg.showModal();
+  dlg.scrollTop = 0;
 });
-$('wdInfo').addEventListener('click', e => {       // Body / Headshot / Limb switch on the chart
-  const b = e.target.closest('[data-wc]'); if (!b || !curKey) return;
-  $('wcBox').innerHTML = chartBlock(STATS[curKey], b.dataset.wc);
+function lockPills() {                             // grey out attachments that need more kills than the player has
+  const v = $('atKills') ? $('atKills').value : ''; const kills = v === '' ? Infinity : +v;
+  document.querySelectorAll('#wdInfo .at-pill').forEach(b => { b.disabled = +b.dataset.kills > kills; });
+}
+$('wdInfo').addEventListener('click', e => {
+  const w = e.target.closest('[data-wc]');         // Body / Headshot / Limb switch on the chart
+  if (w && curKey) { curMode = w.dataset.wc; renderStats(); return; }
+  const p = e.target.closest('.at-pill');
+  if (p && curKey && !p.disabled) {
+    const sl = +p.dataset.slot, o = +p.dataset.opt, m = selMap[curKey] || (selMap[curKey] = {});
+    if (o) m[sl] = o; else delete m[sl];
+    document.querySelectorAll(`#wdInfo .at-pill[data-slot="${sl}"]`).forEach(b => b.classList.toggle('on', +b.dataset.opt === o));
+    $('atEff' + sl).innerHTML = effLine(sl, curKey);
+    renderStats(); return;
+  }
+  if (e.target.id === 'atReset' && curKey) {
+    selMap[curKey] = {};
+    document.querySelectorAll('#wdInfo .at-pill').forEach(b => b.classList.toggle('on', +b.dataset.opt === 0));
+    document.querySelectorAll('#wdInfo .at-eff').forEach(x => { x.textContent = 'Standard: no changes'; });
+    renderStats();
+  }
 });
+$('wdInfo').addEventListener('input', e => { if (e.target.id === 'atKills') lockPills(); });
 $('weaponClose').onclick = () => dlg.close();
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 </script>
