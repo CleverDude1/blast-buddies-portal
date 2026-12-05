@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hitboxes – Blast Buddies Tracker</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.hb-wrap{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;margin-top:10px}
+.hb-fig{flex:0 1 330px;min-width:260px;background:var(--card2,#1b2214);border:1px solid var(--line);border-radius:14px;padding:8px}
+.hb-fig svg{width:100%;height:auto;display:block}
+.hb-fig rect{cursor:pointer;transition:opacity .15s}
+.hb-fig rect.dim{opacity:.35}
+.hb-side{flex:1 1 300px;min-width:260px}
+.hb-legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.hb-chip{display:flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.hb-chip i{width:12px;height:12px;border-radius:3px;display:inline-block}
+#hbInfo{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c,#888);border-radius:14px;padding:12px 14px;min-height:112px;line-height:1.7;font-size:14px}
+#hbInfo b{color:var(--c,#fff);font-size:16px}
+.hb-facts{margin:12px 0 0;padding-left:20px;line-height:1.8;font-size:14px;color:var(--muted)}
+.hb-facts b{color:var(--text,#fff)}
+.hb-bars{display:grid;gap:10px;margin-top:10px}
+.hb-bar{display:grid;grid-template-columns:90px 1fr 56px;gap:10px;align-items:center;font-size:13px}
+.hb-bar div{height:12px;border-radius:6px;background:#050704;overflow:hidden}
+.hb-bar i{display:block;height:100%}
+.hb-bar span:last-child{text-align:right;font-weight:700}
+.hb-calc{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:10px 0}
+.hb-calc label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.hb-calc select,.hb-calc input{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--text,#fff);font:inherit;min-width:150px}
+.hb-table{width:100%;border-collapse:collapse;font-size:14px}
+.hb-table th{color:var(--muted);font-weight:600;text-align:right;padding:6px 10px}
+.hb-table td{text-align:right;padding:8px 10px;border-top:1px solid var(--line)}
+.hb-table th:first-child,.hb-table td:first-child{text-align:left}
+.hb-table tr.best td{background:rgba(255,210,77,.08)}
+.hb-table .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.hb-note{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6}
+</style>
+</head>
+<body data-page="hitboxes">
+
+<template id="page-content">
+  <section class="panel">
+    <h3>Player hitboxes</h3>
+    <p class="muted">The boxes the game uses to decide where a shot landed. Tap or hover a part for details.</p>
+    <div class="hb-wrap">
+      <div class="hb-fig" id="hbFig"></div>
+      <div class="hb-side">
+        <div class="hb-legend" id="hbLegend"></div>
+        <div id="hbInfo"></div>
+        <ul class="hb-facts" id="hbFacts"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h3>Where to aim</h3>
+    <p class="muted">Pick a gun and a distance to see the damage of one hit on each part.</p>
+    <div class="hb-calc">
+      <label>Weapon<select id="hbWeapon"></select></label>
+      <label>Distance<input id="hbDist" type="number" min="0" step="5" value="10" inputmode="numeric"></label>
+    </div>
+    <table class="hb-table" id="hbTable"></table>
+    <p class="hb-note" id="hbCalcNote"></p>
+  </section>
+
+  <section class="panel">
+    <h3>Share of the target</h3>
+    <p class="muted">How much of the player's front-view area each kind of hit zone covers.</p>
+    <div class="hb-bars" id="hbBars"></div>
+    <p class="hb-note" id="hbNote"></p>
+  </section>
+</template>
+
+<script src="js/layout.js"></script>
+<script src="js/weapon-data.js"></script>    <!-- BB_WEAPON_STATS (for the calculator) -->
+<script src="js/hitbox-data.js"></script>    <!-- defines BB_HITBOXES -->
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = x => String(+Number(x).toFixed(2));
+const H = window.BB_HITBOXES || { scale: 1, height: 1.8, parts: [] }, WS = window.BB_WEAPON_STATS || {};
+const COL = { HEAD: '#ff6b6b', BODY: '#ffd166', LIMB: '#6fc8ff' };
+const NAME = { HEAD: 'Head', BODY: 'Body', LIMB: 'Limb' };
+const SC = H.scale, P = H.parts;
+const size = p => [p.hx * 2 * SC, p.hy * 2 * SC, p.hz * 2 * SC];
+const get = id => P.find(p => p.id === id);
+
+// ---------- schematic front view (sizes are to scale; positions are simplified) ----------
+const U = 150, W = 360, Hh = 310, cx = W / 2, base = Hh - 14;      // 150 px per game unit
+const rects = [];
+function box(p, x, yBottom) {                                       // x = center, yBottom = height of the box's bottom above the feet
+  const [w, h] = size(p);
+  rects.push({ p, x: cx + x * U - w * U / 2, y: base - (yBottom + h) * U, w: w * U, h: h * U });
+}
+const sh = get('lowerLegL'), th = get('upperLegL'), hp = get('hips'), ch = get('chest'), hd = get('head'), ua = get('upperArmL'), la = get('lowerArmL');
+const hShin = size(sh)[1], hThigh = size(th)[1], hHips = size(hp)[1], hChest = size(ch)[1], hHead = size(hd)[1], hUA = size(ua)[1], hLA = size(la)[1];
+const yShin = 0, yThigh = hShin - 0.06, yHips = yThigh + hThigh - 0.04, yChest = yHips + hHips - 0.04, yHead = yChest + hChest - 0.05, yUA = yChest + hChest - hUA, yLA = yUA - hLA + 0.02;
+const legX = size(th)[0] / 2 + 0.01, armX = size(ch)[0] / 2 + size(ua)[0] / 2;
+box(get('lowerLegL'), -legX, yShin); box(get('lowerLegR'), legX, yShin);
+box(get('upperLegL'), -legX, yThigh); box(get('upperLegR'), legX, yThigh);
+box(get('hips'), 0, yHips); box(get('chest'), 0, yChest); box(get('head'), 0, yHead);
+box(get('upperArmL'), -armX, yUA); box(get('upperArmR'), armX, yUA);
+box(get('lowerArmL'), -armX, yLA); box(get('lowerArmR'), armX, yLA);
+$('hbFig').innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Player hitbox diagram">
+  <line x1="10" y1="${base}" x2="${W - 10}" y2="${base}" stroke="#5a634a" stroke-width="1"/>
+  ${rects.map(r => `<rect data-id="${r.p.id}" x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="4" fill="${COL[r.p.part]}" fill-opacity=".78" stroke="#10150c" stroke-width="1.5" tabindex="0"><title>${esc(r.p.side + ' ' + r.p.label)}</title></rect>`).join('')}
+</svg>`;
+$('hbLegend').innerHTML = Object.entries(NAME).map(([k, n]) => `<span class="hb-chip"><i style="background:${COL[k]}"></i>${n}</span>`).join('');
+
+function mult(part) { return part === 'HEAD' ? 'headshot multiplier' : part === 'LIMB' ? 'limb multiplier' : 'normal damage'; }
+function info(id) {
+  const p = get(id);
+  if (!p) { $('hbInfo').style.setProperty('--c', '#888'); $('hbInfo').innerHTML = 'Tap a part of the player to see its size and what it counts as.'; return; }
+  const [w, h, d] = size(p);
+  $('hbInfo').style.setProperty('--c', COL[p.part]);
+  $('hbInfo').innerHTML = `<b>${esc((p.side ? p.side + ' ' : '') + p.label)}</b><br>Counts as: <b style="font-size:14px">${NAME[p.part]}</b> (${mult(p.part)})<br>Box size: ${num(w)} × ${num(h)} × ${num(d)} (width × height × depth)`;
+}
+function focusPart(id) { document.querySelectorAll('#hbFig rect').forEach(r => r.classList.toggle('dim', !!id && r.dataset.id !== id)); info(id); }
+$('hbFig').addEventListener('mouseover', e => { const r = e.target.closest('rect'); if (r) focusPart(r.dataset.id); });
+$('hbFig').addEventListener('mouseleave', () => focusPart(null));
+$('hbFig').addEventListener('click', e => { const r = e.target.closest('rect'); focusPart(r ? r.dataset.id : null); });
+$('hbFig').addEventListener('focusin', e => { const r = e.target.closest('rect'); if (r) focusPart(r.dataset.id); });
+info(null);
+
+// ---------- facts + area shares ----------
+const area = p => (p.hx * 2 * SC) * (p.hy * 2 * SC);
+const tot = P.reduce((a, p) => a + area(p), 0);
+const share = k => P.filter(p => p.part === k).reduce((a, p) => a + area(p), 0) / tot;
+const limbs = P.filter(p => p.part === 'LIMB').map(p => (p.side + ' ' + p.label).toLowerCase());
+$('hbFacts').innerHTML = [
+  `The <b>head</b> is a single cube, about <b>${num(size(hd)[0])}</b> on each side.`,
+  `Only the <b>${limbs.length} shins</b> (lower legs) count as <b>limbs</b>. The chest, hips, arms and thighs all count as <b>body</b>.`,
+  `The player is <b>${num(H.height)}</b> tall. The hitboxes follow the character's bones, so they move with the animation.`,
+  `So the limb damage multiplier on a weapon applies only to shots that hit a shin.`
+].map(t => `<li>${t}</li>`).join('');
+$('hbBars').innerHTML = Object.keys(NAME).map(k => `<div class="hb-bar"><span>${NAME[k]}</span><div><i style="width:${(share(k) * 100).toFixed(1)}%;background:${COL[k]}"></i></div><span>${Math.round(share(k) * 100)}%</span></div>`).join('');
+$('hbNote').textContent = `Based on each box's width times height, so it is a rough guide (boxes overlap a little). Values from the game client (December 2026). The game server makes the final call on every hit.`;
+
+// ---------- where to aim ----------
+const KEYS = Object.keys(WS).filter(k => !WS[k].melee);
+$('hbWeapon').innerHTML = KEYS.map(k => `<option value="${k}">${esc(WS[k].name)}</option>`).join('');
+function rangeDmg(s, d) { const r = s.ranges.find(([m]) => d <= m); return r ? r[1] : null; }
+function calc() {
+  const s = WS[$('hbWeapon').value], d = Math.max(0, +$('hbDist').value || 0);
+  if (!s) { $('hbTable').innerHTML = ''; return; }
+  const base = rangeDmg(s, d);
+  if (base == null) { $('hbTable').innerHTML = `<tr><td>${esc(s.name)} cannot hit a target at distance ${num(d)}.</td></tr>`; $('hbCalcNote').textContent = ''; return; }
+  const pel = s.pellets || 1;
+  const rows = [['HEAD', 'Head', s.crit], ['BODY', 'Body', 1], ['LIMB', 'Shin', s.limb]].map(([k, n, m]) => { const per = base * m, hit = per * pel; return { k, n, m, per, hit, shots: Math.ceil(100 / hit) }; });
+  const best = Math.max(...rows.map(r => r.hit));
+  $('hbTable').innerHTML = `<tr><th>Hit zone</th><th>Multiplier</th><th>Damage per ${pel > 1 ? 'pellet' : 'hit'}</th>${pel > 1 ? '<th>All pellets</th>' : ''}<th>Shots to kill</th></tr>` +
+    rows.map(r => `<tr class="${r.hit === best ? 'best' : ''}"><td><span class="sw" style="background:${COL[r.k]}"></span>${r.n}</td><td>×${num(r.m)}</td><td>${num(r.per)}</td>${pel > 1 ? `<td>${num(r.hit)}</td>` : ''}<td>${r.shots}</td></tr>`).join('');
+  $('hbCalcNote').textContent = `Damage at distance ${num(d)}, no attachments, against a player with 100 health. Shots to kill assumes every shot${pel > 1 ? ' and pellet' : ''} lands on that part.`;
+}
+$('hbWeapon').addEventListener('input', calc); $('hbDist').addEventListener('input', calc);
+calc();
+</script>
+</body>
+</html>
