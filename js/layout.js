@@ -43,6 +43,7 @@ const NAV = [
   ['#','Community'],
   ['vote','Community Vote','vote.html'],
   ['updates','Updates','updates.html'],
+  ['proposed','Proposed Updates','proposed-updates.html'],
 
   ['#','Analytics'],
   ['statistics','Statistics','statistics.html'],
