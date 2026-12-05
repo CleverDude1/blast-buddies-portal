@@ -11,7 +11,7 @@ const CONFIG = {
 // pages share a single API request. Its id stays 'daily' (the page's data-page) so the icon and highlight keep working.
 // An entry with id '#' is not a page: it is a section heading in the sidebar (everything below it belongs to that section).
 // To add a page: add a line under the right heading. The id must match the page's data-page and the icon file images/icons/<id>.png.
-// New icons needed for the newest pages: images/icons/modes.png, perks.png, ranked.png, battlepass.png and skincatalog.png (until they exist the placeholder is shown).
+// New icons needed for the newest pages: images/icons/modes.png, perks.png, ranked.png, battlepass.png, skincatalog.png and hitboxes.png (until they exist the placeholder is shown).
 const NAV = [
   ['home','Home','index.html'],
 
@@ -34,6 +34,7 @@ const NAV = [
   ['maps','Maps','maps.html'],
   ['modes','Game Modes','modes.html'],
   ['ranked','Ranked','ranked.html'],
+  ['hitboxes','Hitboxes','hitboxes.html'],
   ['battlepass','Battle Pass','battle-pass.html'],
   ['skincatalog','Skin Catalog','skin-catalog.html'],
 
@@ -45,7 +46,7 @@ const NAV = [
   ['#','Community'],
   ['vote','Community Vote','vote.html'],
   ['updates','Updates','updates.html'],
-  ['proposed','Proposed Updates','proposed-updates.html'],
+  ['player-database','Player Database','players.html'],
 
   ['#','Analytics'],
   ['statistics','Statistics','statistics.html'],
