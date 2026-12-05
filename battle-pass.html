@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Pass – Blast Buddies Tracker</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.bp-hero{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;margin-top:10px}
+.bp-count{flex:1;min-width:240px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.bp-count small{display:block;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.bp-count b{display:block;font-size:30px;margin:4px 0;color:var(--gold);font-variant-numeric:tabular-nums}
+.bp-sum{flex:2;min-width:280px;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.bp-sum div{background:var(--card2,#1b2214);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--muted)}
+.bp-sum b{display:block;font-size:19px;color:var(--text,#fff);margin-top:2px}
+.bp-calc{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:10px 0}
+.bp-calc label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.bp-calc input{width:130px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--text,#fff);font:inherit}
+#bpOut{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:14px;padding:14px;line-height:1.8;font-size:14px}
+#bpOut b{color:var(--gold)}
+.bp-track{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.bp-lvl{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;position:relative;overflow:hidden}
+.bp-lvl.skin{border-color:var(--gold)}
+.bp-lvl.done{opacity:.5}
+.bp-n{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.bp-rw{font-size:16px;font-weight:700}
+.bp-rw i{font-style:normal;color:var(--muted);font-size:12px;font-weight:500;display:block}
+.bp-xp{font-size:11px;color:var(--muted)}
+.bp-sw{height:34px;border-radius:8px;margin-bottom:2px}
+.lg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.lg-day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.lg-day.skin{border-color:var(--gold)}
+.bp-note{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.6}
+</style>
+</head>
+<body data-page="battlepass">
+
+<template id="page-content">
+  <section class="panel">
+    <h3 id="bpTitle">Battle pass</h3>
+    <div class="bp-hero">
+      <div class="bp-count"><small>Season ends in</small><b id="bpLeft">-</b><span class="muted" id="bpEnd"></span></div>
+      <div class="bp-sum" id="bpSum"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h3>Progress planner</h3>
+    <p class="muted">Enter where you are to see what is left and how much pass XP you need per day to finish before the season ends.</p>
+    <div class="bp-calc">
+      <label>Levels completed (0 to 20)<input id="bpDone" type="number" min="0" max="20" value="0" inputmode="numeric"></label>
+      <label>XP into the next level<input id="bpInto" type="number" min="0" value="0" inputmode="numeric"></label>
+    </div>
+    <div id="bpOut"></div>
+  </section>
+
+  <section class="panel">
+    <h3>Rewards by level</h3>
+    <div class="bp-track" id="bpTrack"></div>
+  </section>
+
+  <section class="panel">
+    <h3>Daily login rewards</h3>
+    <p class="muted">A 7-day cycle. If you already own a skin, the game pays its coin value instead.</p>
+    <div class="lg-grid" id="lgGrid"></div>
+    <p class="bp-note" id="bpNote"></p>
+  </section>
+</template>
+
+<script src="js/layout.js"></script>
+<script src="js/progress-data.js"></script>   <!-- defines BB_PASS, BB_LOGIN -->
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Number(n).toLocaleString();
+const P = window.BB_PASS || { levels: [], xpPerLevel: [] }, LG = window.BB_LOGIN || [];
+const END = new Date(P.ends).getTime();
+const XP = P.xpPerLevel, N = XP.length;
+const cum = XP.reduce((a, x) => (a.push((a.length ? a[a.length - 1] : 0) + x), a), []);
+const grad = c => c && c.length > 1 ? `linear-gradient(135deg,${c.join(',')})` : (c && c[0]) || '#888';
+const reward = r => r.type === 'coins' ? [`+${fmt(r.amount)} coins`, ''] : r.type === 'xp' ? [`+${fmt(r.amount)} XP`, ''] : r.type === 'weaponSkin' ? [esc(r.name), 'Weapon skin'] : [esc(r.name), 'Character skin'];
+const totals = { coins: 0, xp: 0, skins: 0 };
+P.levels.forEach(r => { if (r.type === 'coins') totals.coins += r.amount; else if (r.type === 'xp') totals.xp += r.amount; else totals.skins++; });
+
+$('bpTitle').textContent = `Battle pass, season ${P.season}`;
+$('bpEnd').textContent = 'Ends ' + new Date(END).toUTCString().slice(5, 22) + ' UTC';
+$('bpSum').innerHTML = [['Levels', N], ['Total pass XP', fmt(cum[N - 1] || 0)], ['Coins', fmt(totals.coins)], ['Bonus XP', fmt(totals.xp)], ['Skins', totals.skins]].map(([a, b]) => `<div>${a}<b>${b}</b></div>`).join('');
+function tick() {
+  const ms = END - Date.now();
+  if (ms <= 0) { $('bpLeft').textContent = 'Ended'; return; }
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+  $('bpLeft').textContent = `${d}d ${h}h ${m}m`;
+}
+tick(); setInterval(tick, 30000);
+
+function track(done) {
+  $('bpTrack').innerHTML = P.levels.map(r => {
+    const [t, sub] = reward(r), skin = r.type.endsWith('Skin');
+    const sw = r.type === 'weaponSkin' ? `<div class="bp-sw" style="background:${r.color}"></div>` : r.type === 'characterSkin' ? `<div class="bp-sw" style="background:${grad(r.colors)}"></div>` : '';
+    return `<div class="bp-lvl${skin ? ' skin' : ''}${r.level <= done ? ' done' : ''}">${sw}<span class="bp-n">LEVEL ${r.level}</span><span class="bp-rw">${t}${sub ? `<i>${sub}</i>` : ''}</span>
+      <span class="bp-xp">${fmt(XP[r.level - 1])} XP for this level · ${fmt(cum[r.level - 1])} total</span></div>`;
+  }).join('');
+}
+function plan() {
+  const done = Math.max(0, Math.min(N, Math.floor(+$('bpDone').value || 0)));
+  const into = Math.max(0, Math.floor(+$('bpInto').value || 0));
+  track(done);
+  if (done >= N) { $('bpOut').innerHTML = 'You have finished the pass.'; return; }
+  const left = (cum[N - 1] - (done ? cum[done - 1] : 0)) - Math.min(into, XP[done] - 1);
+  const rest = P.levels.filter(r => r.level > done);
+  const coins = rest.filter(r => r.type === 'coins').reduce((a, r) => a + r.amount, 0), bonus = rest.filter(r => r.type === 'xp').reduce((a, r) => a + r.amount, 0);
+  const skins = rest.filter(r => r.type.endsWith('Skin')).map(r => `${esc(r.name)} (level ${r.level})`);
+  const days = (END - Date.now()) / 864e5;
+  const lines = [`Pass XP left: <b>${fmt(left)}</b> over <b>${N - done}</b> levels`];
+  if (days > 0) lines.push(`Time left: <b>${days < 1 ? 'under a day' : Math.floor(days) + ' days'}</b>, so about <b>${fmt(Math.ceil(left / Math.max(days, 1)))}</b> pass XP per day`);
+  else lines.push('The season has ended.');
+  lines.push(`Still to earn: <b>${fmt(coins)}</b> coins, <b>${fmt(bonus)}</b> bonus XP${skins.length ? ', ' + skins.join(' and ') : ''}`);
+  $('bpOut').innerHTML = lines.join('<br>');
+}
+['bpDone', 'bpInto'].forEach(id => $(id).addEventListener('input', plan));
+plan();
+
+$('lgGrid').innerHTML = LG.map(r => {
+  const skin = r.type.endsWith('Skin');
+  const sw = r.type === 'weaponSkin' ? `<div class="bp-sw" style="background:${r.color}"></div>` : r.type === 'characterSkin' ? `<div class="bp-sw" style="background:${grad(r.colors)}"></div>` : '';
+  return `<div class="lg-day${skin ? ' skin' : ''}">${sw}<span class="bp-n">DAY ${r.day}</span><div class="bp-rw">${skin ? esc(r.name) : '+' + fmt(r.amount) + ' coins'}${skin ? `<i>${r.type === 'weaponSkin' ? 'Weapon skin' : 'Character skin'} · ${fmt(r.fallback)} coins if owned</i>` : ''}</div></div>`;
+}).join('');
+$('bpNote').textContent = 'Values from the game client (December 2026). The game does not say whether level XP is the same as match XP, so treat the daily figure as a pace guide. Skin colors are built from each skin\'s own colors, not a preview.';
+</script>
+</body>
+</html>

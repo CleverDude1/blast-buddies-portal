@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skin Catalog – Blast Buddies Tracker</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.sc-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.sc-tools input,.sc-tools select{padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card2,#1b2214);color:var(--text,#fff);font:inherit;font-size:13px}
+.sc-pills{display:flex;flex-wrap:wrap;gap:6px}
+.sc-pills button{border:1px solid var(--line);background:var(--card);color:var(--text,#fff);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.sc-pills button.on{background:var(--gold);color:#10150c;border-color:var(--gold);font-weight:800}
+.sc-count{font-size:12px;color:var(--muted);margin:2px 0 8px}
+.sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.sc-card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.sc-sw{height:86px;position:relative}
+.sc-sw span{position:absolute;left:8px;top:8px;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;color:#10150c;letter-spacing:.05em;text-transform:uppercase}
+.sc-body{padding:10px 12px 12px}
+.sc-body h4{margin:0 0 4px;font-size:14px;letter-spacing:.02em}
+.sc-how{font-size:13px;color:var(--gold);line-height:1.4}
+.sc-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.sc-card.gone{opacity:.6}
+.sc-note{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.6}
+</style>
+</head>
+<body data-page="skincatalog">
+
+<template id="page-content">
+  <section class="panel">
+    <h3>Skin catalog</h3>
+    <p class="muted">Every character skin in the game and how to get it. Looking for gun skins? They are at the bottom of the Weapons page.</p>
+    <div class="sc-tools">
+      <input id="scSearch" type="search" placeholder="Search by name">
+      <select id="scRarity"></select>
+      <select id="scSort"><option value="seq">Customize order</option><option value="rarity">Rarity (highest first)</option><option value="price">Price (lowest first)</option></select>
+    </div>
+    <div class="sc-pills" id="scSource"></div>
+    <div class="sc-count" id="scCount"></div>
+    <div class="sc-grid" id="scGrid"></div>
+    <p class="sc-note" id="scNote"></p>
+  </section>
+</template>
+
+<script src="js/layout.js"></script>
+<script src="js/progress-data.js"></script>   <!-- defines BB_CHAR_SKINS, BB_RARITY_NAMES, BB_SEASON -->
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SK = window.BB_CHAR_SKINS || [], RN = window.BB_RARITY_NAMES || [], SEA = window.BB_SEASON || { battlepass: 3, ranked: 3 };
+const RC = ['#c9ccc2', '#5fb0ff', '#b57bff', '#ffc84a', '#ff6fa8', '#ff8a3a', '#ff5555', '#3cffd0', '#e6efff'];   // badge colors for each rarity (my own choice)
+const GROUPS = [['all', 'All'], ['earn', 'Play and coins'], ['shop', 'Daily shop'], ['reward', 'Rewards'], ['pass', 'Battle pass'], ['hidden', 'Not offered']];
+const GROUP_OF = { playtime: 'earn', coins: 'earn', shop: 'shop', daily: 'reward', weekly: 'reward', login: 'reward', clan: 'reward', ranked: 'reward', ad: 'reward', battlepass: 'pass', hidden: 'hidden' };
+const gone = s => (s.how === 'battlepass' && s.season < SEA.battlepass) || (s.how === 'ranked' && s.season < SEA.ranked);
+const price = s => s.coins != null ? s.coins : Infinity;
+function how(s) {
+  switch (s.how) {
+    case 'playtime': return [`Play for ${Math.round(s.seconds / 60)} minutes`, 'Starter skin, unlocks as you play'];
+    case 'coins': return [`${s.coins.toLocaleString()} coins`, 'Buy in Customize'];
+    case 'shop': return [`${s.coins.toLocaleString()} coins`, 'Appears in the daily shop rotation'];
+    case 'battlepass': return [`Battle pass season ${s.season}`, s.season < SEA.battlepass ? 'Past season' : 'Current season'];
+    case 'daily': return ['Daily reward', ''];
+    case 'weekly': return ['Weekly reward', ''];
+    case 'login': return ['Daily login reward', 'Day 7 of the login cycle'];
+    case 'clan': return ['Clan reward', 'Earned when your clan finishes #1 on the monthly leaderboard'];
+    case 'ranked': return [`Ranked season ${s.season} reward`, s.season < SEA.ranked ? 'Past season' : ''];
+    case 'ad': return ['Watch an ad', ''];
+    default: return ['Not offered in Customize', 'Event or retired skin'];
+  }
+}
+let group = 'all';
+$('scRarity').innerHTML = '<option value="">All rarities</option>' + RN.map((n, i) => SK.some(s => s.rarity === i) ? `<option value="${i}">${esc(n)}</option>` : '').join('');
+$('scSource').innerHTML = GROUPS.map(([k, l]) => `<button type="button" data-g="${k}" class="${k === group ? 'on' : ''}">${l}</button>`).join('');
+function draw() {
+  const q = $('scSearch').value.trim().toLowerCase(), r = $('scRarity').value, sort = $('scSort').value;
+  let list = SK.filter(s => (group === 'all' || GROUP_OF[s.how] === group) && (r === '' || s.rarity === +r) && (!q || s.name.toLowerCase().includes(q)));
+  list.sort((a, b) => sort === 'rarity' ? b.rarity - a.rarity || a.seq - b.seq : sort === 'price' ? price(a) - price(b) || a.seq - b.seq : a.seq - b.seq);
+  $('scGrid').innerHTML = list.map(s => {
+    const [h, sub] = how(s), c = s.colors, grad = c.length > 1 ? `linear-gradient(135deg,${c.join(',')})` : c[0];
+    return `<div class="sc-card${gone(s) ? ' gone' : ''}"><div class="sc-sw" style="background:${grad}"><span style="background:${RC[s.rarity] || '#ccc'}">${esc(RN[s.rarity] || s.rarity)}</span></div>
+      <div class="sc-body"><h4>${esc(s.name)}</h4><div class="sc-how">${esc(h)}</div>${sub ? `<div class="sc-sub">${esc(sub)}</div>` : ''}</div></div>`;
+  }).join('') || '<p class="muted">No skins match.</p>';
+  $('scCount').textContent = `${list.length} of ${SK.length} skins`;
+  document.querySelectorAll('#scSource button').forEach(b => b.classList.toggle('on', b.dataset.g === group));
+}
+$('scSource').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { group = b.dataset.g; draw(); } });
+['scSearch', 'scRarity', 'scSort'].forEach(id => $(id).addEventListener('input', draw));
+draw();
+$('scNote').textContent = 'Values from the game client (December 2026). The color blocks are built from each skin\'s own colors, not a preview of the model. Badge colors are our own. Skins marked "Not offered" are in the game files but are not sold or given out in Customize.';
+</script>
+</body>
+</html>
