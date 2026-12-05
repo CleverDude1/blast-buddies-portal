@@ -31,6 +31,16 @@
 .v-table th:first-child,.v-table td:first-child{text-align:left}
 .v-table tr.grp td{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;text-align:left;padding-top:12px;border-top:0}
 .v-hit{font-weight:700}.v-hit.one{color:#10150c;background:var(--gold);border-radius:6px}.v-hit.few{color:#6fe38a}.v-hit.many{color:var(--muted);font-weight:500}
+
+/* 3D viewer */
+.v3d{position:relative;width:100%;aspect-ratio:16/10;max-height:360px;margin:6px 0 4px;background:var(--card2,#1b2214);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.v3d[hidden]{display:none}
+.v3d canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+.v3d canvas:active{cursor:grabbing}
+.v3d-tools{position:absolute;left:10px;bottom:10px;display:flex;gap:6px}
+.v3d-tools button{border:1px solid var(--line);background:rgba(20,24,16,.75);color:var(--text,#fff);border-radius:999px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+.v3d-tools button[aria-pressed="true"]{background:var(--gold);color:#10150c;border-color:var(--gold);font-weight:800}
+.v3d-hint{position:absolute;right:10px;bottom:10px;font-size:11px;color:var(--muted);pointer-events:none}
 </style>
 </head>
 <body data-page="vehicles">
@@ -52,6 +62,11 @@
 
   <dialog id="vehicleDlg">
     <button class="pill dlg-close" id="vClose">Close</button>
+    <div class="v3d" id="v3d" hidden>
+      <canvas id="v3dCanvas"></canvas>
+      <div class="v3d-tools"><button type="button" id="v3dSpin" aria-pressed="true">Spin</button><button type="button" id="v3dWire" aria-pressed="false">Wireframe</button></div>
+      <span class="v3d-hint">Drag to rotate · scroll to zoom</span>
+    </div>
     <img class="wdlg-img" id="vImg" alt="">
     <h3 id="vName"></h3>
     <div class="map-sub" id="vCat"></div>
@@ -62,6 +77,8 @@
 <script src="js/layout.js"></script>
 <script src="js/weapon-data.js"></script>    <!-- BB_WEAPON_STATS, BB_GRENADE_STATS (used for the damage tables) -->
 <script src="js/vehicle-data.js"></script>   <!-- defines BB_VEHICLES -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>   <!-- 3D viewer -->
+<script src="js/vehicle-models.js"></script>  <!-- defines BBVehicle3D (the 3D models) -->
 <script>
 const IMG_EXT = 'png';                          // images/vehicles/Quad.png, Buggy.png, Tank.png, Helicopter.png
 const ORDER = ['Quad', 'Buggy', 'Tank', 'Helicopter'];
@@ -191,18 +208,30 @@ function vehicleHtml(n, v) {
     ${v.guns.length ? `<div class="v-sub">${ico('blast')}Weapons</div>${v.guns.map(g => gunHtml(v, g)).join('')}` : ''}
     <div class="v-sub">${ico('fall')}What destroys it</div><div id="vCalc">${calcHtml(v)}</div>
     <div class="v-desc"><div class="v-sub">Description</div><p>${esc(describe(v))}</p></div>
-    <p class="v-note">Enter or exit with F and switch seat with X. Space brakes ground vehicles and climbs the helicopter, and C descends. Speeds and turn rates are the game's own units.</p>`;
+    <p class="v-note">Enter or exit with F and switch seat with X. Space brakes ground vehicles and climbs the helicopter, and C descends. Speeds and turn rates are the game's own units. The 3D model is a rebuild from the game's model code, so colors and a few small parts are estimates.</p>`;
 }
+// ---------- 3D viewer ----------
+let ok3D = null;
+function init3D() {
+  if (ok3D === null) { try { ok3D = !!(window.BBVehicle3D && window.BBVehicle3D.init($('v3dCanvas'))); } catch (e) { ok3D = false; } }
+  return ok3D;
+}
+$('v3dSpin').onclick = () => { const on = !window.BBVehicle3D.spinning; window.BBVehicle3D.setSpin(on); $('v3dSpin').setAttribute('aria-pressed', on); };
+$('v3dWire').onclick = () => { const on = !window.BBVehicle3D.wire; window.BBVehicle3D.setWire(on); $('v3dWire').setAttribute('aria-pressed', on); };
+
 document.querySelectorAll('#vGrid .weapon-tile').forEach(t => t.onclick = () => {
   const n = t.dataset.name, v = V[n]; if (!v) return;
   cur = n;
   const img = $('vImg');
   img.onerror = () => { img.onerror = null; img.src = 'images/placeholder.png'; };
   img.src = vImg(n); img.alt = v.name;
+  const has3D = init3D() && window.BBVehicle3D.show(n.toUpperCase());      // falls back to the picture when 3D is not available
+  $('v3d').hidden = !has3D; img.style.display = has3D ? 'none' : '';
   $('vName').textContent = v.name;
   $('vCat').textContent = `${v.kind} · ${v.seats.length} seats`;
   $('vInfo').innerHTML = vehicleHtml(n, v);
   dlg.showModal(); dlg.scrollTop = 0;
+  if (has3D) { window.BBVehicle3D.resize(); window.BBVehicle3D.start(); }
 });
 function setDist(val) {
   dist = Math.max(0, +val || 0);
@@ -214,6 +243,7 @@ $('vDist').addEventListener('input', e => setDist(e.target.value));
 $('vInfo').addEventListener('input', e => { if (e.target.id === 'vDist2') { const keep = e.target.selectionStart; dist = Math.max(0, +e.target.value || 0); renderCompare(); $('vDist').value = dist; const box = $('vCalc'); box.innerHTML = calcHtml(V[cur]); const i = $('vDist2'); i.focus(); try { i.setSelectionRange(keep, keep); } catch (x) {} } });
 renderCompare();
 $('vClose').onclick = () => dlg.close();
+dlg.addEventListener('close', () => { if (window.BBVehicle3D) window.BBVehicle3D.stop(); });   // stop drawing while the popup is closed
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 </script>
 </body>
