@@ -10,9 +10,11 @@
 .weapon-tile{position:relative}
 .wt-b{position:absolute;top:6px;font-style:normal;font-weight:800;line-height:1}
 .wt-pop{right:6px;font-size:9px;padding:3px 7px;border-radius:999px;background:var(--gold);color:#10150c;letter-spacing:.02em;white-space:nowrap}
-#wdMeta{margin:6px 0 10px;font-size:14px;color:var(--muted);line-height:1.6}
+.wt-mode{left:6px;font-size:9px;padding:3px 7px;border-radius:999px;background:#1f2f45;color:#9ccbff;border:1px solid #3a5a85;letter-spacing:.02em;white-space:nowrap}
+#wdMeta{margin:6px 0 10px;font-size:14px;color:var(--muted);line-height:1.8}
 #wdMeta b{color:var(--text,#fff)}
 .pr-flag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:var(--gold);color:#10150c}
+.pr-flag.pr-mode{background:#1f2f45;color:#9ccbff;border:1px solid #3a5a85}
 /* details popup (same look as the weapons page) */
 #weaponDlg #wdName{text-transform:uppercase;letter-spacing:.02em;font-size:26px;margin:6px 0 2px}
 #weaponDlg #wdCat{text-transform:uppercase;letter-spacing:.06em;font-size:12px;font-weight:700}
@@ -64,8 +66,9 @@
 
 <template id="page-content">
   <section class="panel">
-    <h3>Proposed updates <span class="pr-flag">Not in the game</span></h3>
+    <h3>Proposed updates <span class="pr-flag">Not in the game</span> <span class="pr-flag pr-mode" id="prModeFlag"></span></h3>
     <p class="muted" id="prIntro"></p>
+    <p class="muted" id="prMode"></p>
     <p class="muted" id="prUpdated" style="font-size:12px"></p>
   </section>
 
@@ -81,7 +84,7 @@
     <ul class="pr-list" id="flagList"></ul>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="nextPanel">
     <h3>Coming next</h3>
     <p class="muted">These still need a full specification (purchase price, activation, duration, cooldown, area covered).</p>
     <div class="pr-chips" id="nextChips"></div>
@@ -115,6 +118,9 @@ const wImg = d => `images/weapons/${d.image}.${IMG_EXT}`;
 const fallback = `this.onerror=null;this.src='images/placeholder.png'`;
 const RARITY = ['Common', 'Rare', 'Epic', 'Legendary'];
 const range = ([a, b]) => (a === 0 && b === 0) ? '0' : (a === -b ? '±' + num(b) : num(a) + ' – ' + num(b));
+// game mode every proposal is for: META.mode in proposed-data.js, or a single item's own "mode" field
+const modeOf = d => (d && d.mode) || META.mode || 'Ground War';
+const modeTag = d => modeOf(d) + ' only';
 
 function find(id) {
   if (STATS[id]) return ['gun', STATS[id]];
@@ -125,6 +131,8 @@ function find(id) {
 
 // ---------- page ----------
 $('prIntro').textContent = META.intro || '';
+$('prModeFlag').textContent = modeTag();
+$('prMode').innerHTML = `Everything on this page is for the <b>${esc(modeOf())}</b> game mode only. It would not be available in other modes.`;
 $('prUpdated').textContent = META.updated ? 'Last edited ' + META.updated : '';
 
 $('weaponSections').innerHTML = SECTIONS.map(([cat, ids]) => `
@@ -133,6 +141,7 @@ $('weaponSections').innerHTML = SECTIONS.map(([cat, ids]) => `
     <div class="weapon-grid">
       ${ids.map(id => { const [k, d] = find(id); if (!k) return '';
         return `<button class="weapon-tile" data-id="${esc(id)}">
+          <em class="wt-b wt-mode">${esc(modeTag(d))}</em>
           <em class="wt-b wt-pop">Proposed</em>
           <img src="${esc(wImg(d))}" alt="${esc(d.name)}" onerror="${fallback}">
           <span>${esc(d.name)}</span>
@@ -143,7 +152,9 @@ $('weaponSections').innerHTML = SECTIONS.map(([cat, ids]) => `
 $('balTbl').innerHTML = '<tr><th>Item</th><th>Main advantage</th><th>Main disadvantage</th></tr>' +
   (window.BB_PROPOSED_BALANCE || []).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
 $('flagList').innerHTML = (window.BB_PROPOSED_FLAGS || []).map(f => `<li>${f}</li>`).join('');
-$('nextChips').innerHTML = (window.BB_PROPOSED_NEXT || []).map(n => `<span>${esc(n)}</span>`).join('');
+const NEXT = window.BB_PROPOSED_NEXT || [];
+$('nextChips').innerHTML = NEXT.map(n => `<span>${esc(n)}</span>`).join('');
+$('nextPanel').style.display = NEXT.length ? '' : 'none';   // nothing left to specify: hide the panel
 
 // ---------- icons + rows ----------
 const ICON = {
@@ -173,7 +184,8 @@ const ICON = {
   heal:   '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
   fuel:   '<path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/>',
   fire:   '<path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4 0-6 1-10z"/>',
-  mask:   '<path d="M4 9c0-3 3-5 8-5s8 2 8 5v3c0 4-3 8-8 8s-8-4-8-8z"/><circle cx="9" cy="11" r="1.5"/><circle cx="15" cy="11" r="1.5"/>'
+  mask:   '<path d="M4 9c0-3 3-5 8-5s8 2 8 5v3c0 4-3 8-8 8s-8-4-8-8z"/><circle cx="9" cy="11" r="1.5"/><circle cx="15" cy="11" r="1.5"/>',
+  price:  '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5C9.5 8.4 10.6 8 12 8s2.5.6 2.5 1.6c0 2.4-5 1.4-5 3.8 0 1 1.1 1.6 2.5 1.6s2.5-.5 2.5-1.6"/>'
 };
 const ico = k => `<svg class="wi-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ICON.rarity}</svg>`;
 const row = (k, label, val, sub) => `<div class="wi-row">${ico(k)}<span class="wi-lab">${label}</span><span class="wi-val">${val}${sub ? `<small>${sub}</small>` : ''}</span></div>`;
@@ -324,7 +336,7 @@ document.querySelectorAll('.weapon-tile').forEach(t => t.onclick = () => {
   img.src = wImg(d); img.alt = d.name;
   $('wdName').textContent = d.name;
   $('wdCat').textContent = [d.type || (k === 'gren' ? 'Grenade' : ''), d.cat].filter(Boolean).join(' · ');
-  $('wdMeta').innerHTML = '<span class="pr-flag">Proposed</span> not in the game yet, numbers can still change';
+  $('wdMeta').innerHTML = `<span class="pr-flag">Proposed</span> <span class="pr-flag pr-mode">${esc(modeTag(d))}</span><br>Not in the game yet, numbers can still change. Only available in ${esc(modeOf(d))} mode.`;
   if (k === 'gun') renderGun(); else $('wdInfo').innerHTML = k === 'gren' ? grenadeHtml(d) : gearHtml(d);
   dlg.showModal(); dlg.scrollTop = 0;
 });
