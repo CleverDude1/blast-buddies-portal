@@ -2,11 +2,11 @@
 // Edit this file to change numbers on proposed-updates.html. Same field names as js/weapon-data.js
 // (ranges, crit, limb, mag, reserve, reload, fireRate, spread, aimSpread, yaw, pitch, movement, aimMove, aimFov)
 // so a proposal can be moved into weapon-data.js unchanged if it ships.
-// Rarity: 0 Common, 1 Rare, 2 Epic, 3 Legendary.
+// Rarity: 0 Common, 1 Rare, 2 Epic, 3 Legendary (null = not decided).
 
 window.BB_PROPOSED_META = {
   intro: 'Ideas for new weapons and gear. None of this is in the game yet: every number is a proposal that can still change.',
-  updated: '2026-11-22'
+  updated: '2026-12-04'
 };
 
 // page layout: [section title, [ids in display order]]
@@ -14,7 +14,8 @@ window.BB_PROPOSED_SECTIONS = [
   ['Primary', ['AntiTankRifle', 'Flamethrower']],
   ['Secondary', ['GrenadeLauncher', 'MedicalBandage', 'Landmine']],
   ['Throwables', ['ImpactGrenade', 'MustardGas']],
-  ['Equipment', ['GasMask']]
+  ['Equipment', ['GasMask']],
+  ['Consumables', ['SarsaparillaSoda', 'ReconPigeon', 'MedicalCrate', 'ReconDrone', 'ArtilleryStrike', 'BomberRun', 'ParatrooperDeployment', 'Juggernaut']]
 ];
 
 // Existing in-game weapons used for comparisons (values from the live weapons page)
@@ -119,6 +120,7 @@ window.BB_PROPOSED_GRENADES = {
 };
 
 // ---------- gear / consumables: rows are [icon, label, value, sub] ----------
+// The "price" icon (images/icons/price.png or wherever the page looks for row icons) is new: add it, or change those rows to an existing icon.
 window.BB_PROPOSED_GEAR = {
   MedicalBandage: {
     name: 'Medical Bandage', type: 'Consumable', cat: 'Secondary', image: 'MedicalBandage', rarity: 0,
@@ -171,6 +173,166 @@ window.BB_PROPOSED_GEAR = {
       'Protects you from your own mustard gas as well.'
     ],
     desc: 'Headwear that makes you completely immune to mustard gas.'
+  },
+
+  // ---------- consumables (bought with coins) ----------
+  SarsaparillaSoda: {
+    name: 'Sarsaparilla Soda', type: 'Consumable', cat: 'Consumables', image: 'SarsaparillaSoda', rarity: 0,   // brief says "Uncommon", which is not on the rarity scale: shown as Common
+    rows: [
+      ['price', 'Price', '1,500 coins'],
+      ['heal', 'Health restored', '25 HP'],
+      ['move', 'Movement boost', '+25%'],
+      ['time', 'Boost duration', '8 s'],
+      ['time', 'Drinking time', '1 s'],
+      ['ammo', 'Carry limit', '2'],
+      ['time', 'Use cooldown', '5 s']
+    ],
+    mechanics: [
+      'Restores 25 HP.',
+      'Increases movement speed by 25% for 8 seconds.',
+      '<b>Must be purchased.</b>',
+      'Has a cooldown before another soda can be consumed or purchased.'
+    ],
+    desc: 'A quick drink that restores a little health and gives a short burst of speed.'
+  },
+
+  ReconPigeon: {
+    name: 'Recon Pigeon', type: 'Scouting', cat: 'Consumables', image: 'ReconPigeon', rarity: 1,
+    rows: [
+      ['price', 'Price', '3,500 coins'],
+      ['time', 'Flight duration', '15 s'],
+      ['radius', 'Detection radius', '50'],
+      ['time', 'Mark duration', '10 s'],
+      ['time', 'Cooldown', '30 s'],
+      ['ammo', 'Carry limit', '1']
+    ],
+    mechanics: [
+      'Releases a pigeon that flies over the battlefield.',
+      'Scans for enemy players.',
+      '<b>Shares detected enemy locations with the entire team.</b>',
+      'Enemy locations remain marked for 10 seconds.',
+      '<b>Can be shot down.</b>'
+    ],
+    desc: 'A pigeon that scouts ahead and marks enemies for your whole team. Enemies can shoot it down.'
+  },
+
+  MedicalCrate: {
+    name: 'Medical Crate', type: 'Deployable', cat: 'Consumables', image: 'MedicalCrate', rarity: 0,   // brief says "Uncommon": shown as Common
+    rows: [
+      ['price', 'Price', '4,000 coins'],
+      ['ammo', 'Carry limit', '1'],
+      ['time', 'Deployment time', '2 s'],
+      ['heal', 'Total healing capacity', '200 HP']
+    ],
+    mechanics: [
+      'Approach the crate and hold F to heal.',
+      'Restores missing health up to the player\'s maximum.',
+      '<b>Shared pool:</b> every HP restored is deducted from the crate\'s 200 HP.',
+      'Example: healing 75 HP leaves the crate with 125 HP.',
+      'Cannot heal once its health pool reaches zero.'
+    ],
+    desc: 'A crate that heals anyone who stands at it, until its 200 HP pool runs out.'
+  },
+
+  ReconDrone: {
+    name: 'Recon Drone', type: 'Scouting', cat: 'Consumables', image: 'ReconDrone', rarity: null,
+    rows: [
+      ['price', 'Price', '5,000 coins'],
+      ['ammo', 'Carry limit', '1'],
+      ['radius', 'Detection radius', '50'],
+      ['time', 'Tracking duration', '60 s'],
+      ['time', 'Cooldown', '30 s']
+    ],
+    mechanics: [
+      'Launches a modern reconnaissance drone.',
+      'Scans enemies within a 50-unit radius.',
+      '<b>Detected enemies are tracked and revealed to the entire team.</b>',
+      'Continues scanning throughout its operating period.',
+      'Cannot reveal enemies outside its detection radius.'
+    ],
+    desc: 'A drone that keeps scanning for a full minute and reveals nearby enemies to the whole team.'
+  },
+
+  ArtilleryStrike: {
+    name: 'Artillery Strike', type: 'Call-in strike', cat: 'Consumables', image: 'ArtilleryStrike', rarity: null,
+    rows: [
+      ['price', 'Price', '20,000 coins'],
+      ['radius', 'Targeting', 'Large designated area'],
+      ['damage', 'Attack type', 'Artillery shells'],
+      ['ammo', 'Signal item', 'Artillery Smoke']
+    ],
+    mechanics: [
+      'When purchased and activated, you receive an <b>Artillery Smoke</b> grenade.',
+      'Throw the smoke grenade to designate the target area.',
+      'The smoke marks the location where the artillery strike will be called.',
+      'Artillery shells then strike the designated area from above.',
+      'Designed to clear areas and punish groups of enemies.'
+    ],
+    desc: 'Throw a smoke grenade to call shells down on a large area. Built to clear rooms and punish groups.'
+  },
+
+  BomberRun: {
+    name: 'Bomber Run', type: 'Call-in strike', cat: 'Consumables', image: 'BomberRun', rarity: null,
+    rows: [
+      ['price', 'Price', '15,000 coins'],
+      ['radius', 'Targeting', 'Player-selected direction and path'],
+      ['damage', 'Attack type', 'Bombs along a straight line'],
+      ['ammo', 'Signal item', 'Bomber Run Smoke Signal']
+    ],
+    mechanics: [
+      'When purchased and activated, you receive a <b>Bomber Run Smoke Signal</b> grenade.',
+      'Throw the smoke signal to designate the bomber\'s target.',
+      'The smoke indicates the intended bombing path and direction.',
+      'An aircraft flies over the designated route and drops bombs along it.',
+      'Covers a long but narrow corridor.'
+    ],
+    desc: 'Mark a path with smoke and an aircraft bombs a long, narrow strip along it.'
+  },
+
+  ParatrooperDeployment: {
+    name: 'Paratrooper Deployment', type: 'Call-in support', cat: 'Consumables', image: 'ParatrooperDeployment', rarity: 3,
+    rows: [
+      ['price', 'Price', '18,000 coins'],
+      ['ammo', 'Soldiers deployed', '4'],
+      ['time', 'Deployment delay', '5 s'],
+      ['time', 'Parachute descent', '8 s'],
+      ['heal', 'Soldier health', '100 HP'],
+      ['damage', 'Damage', '12 per hit'],
+      ['time', 'Fire rate', '300 RPM'],
+      ['radius', 'Deployment radius', '15']
+    ],
+    mechanics: [
+      'You select a target area.',
+      'Four allied AI soldiers parachute into the selected location.',
+      'Uses the existing game bot AI, with slightly improved targeting and reactions.',
+      'They automatically identify and attack enemies.',
+      'They stay until eliminated or the round ends.',
+      '<b>Enemies can shoot them while they descend.</b>'
+    ],
+    desc: 'Drop four AI soldiers onto a target area to fight for your team.'
+  },
+
+  Juggernaut: {
+    name: 'Juggernaut', type: 'Class upgrade', cat: 'Consumables', image: 'Juggernaut', rarity: 3,
+    rows: [
+      ['price', 'Price', '20,000 coins', 'proposed'],
+      ['heal', 'Armor', '1,000 HP'],
+      ['heal', 'Extra health', '300 HP', 'no regeneration'],
+      ['move', 'Movement speed', '×0.43', '−57%'],
+      ['lock', 'Sprint', 'Disabled'],
+      ['lock', 'Abilities', 'All disabled', 'including Dash and Grapple'],
+      ['damage', 'Weapon', 'Existing LMG'],
+      ['ammo', 'Magazine', '60 rounds'],
+      ['ammo', 'Reserve ammo', '320 rounds']
+    ],
+    mechanics: [
+      'Gives the player 1,000 armor HP and 300 additional <b>non-regenerating</b> health.',
+      'Movement is reduced by 57%.',
+      'Cannot sprint or use any abilities, including Dash and Grapple.',
+      'Uses the game\'s existing LMG stats and behavior.',
+      'Designed to be an extremely slow, heavily armored walking machine gun.'
+    ],
+    desc: 'A walking fortress: huge armor and a belt-fed LMG, but very slow and with no sprint or abilities.'
   }
 };
 
@@ -182,7 +344,15 @@ window.BB_PROPOSED_BALANCE = [
   ['Medical Bandage', 'Heals you and allies', 'Vulnerable while applying'],
   ['Mustard Gas', 'Controls an area for 60 s', 'Countered by the Gas Mask'],
   ['Landmine', 'Destroys tanks, kills infantry', 'Stationary, shootable, can kill you'],
-  ['Impact Grenade', 'Explodes instantly on contact', 'Needs accurate aim, no bounce tricks']
+  ['Impact Grenade', 'Explodes instantly on contact', 'Needs accurate aim, no bounce tricks'],
+  ['Sarsaparilla Soda', 'Heals 25 HP and +25% speed for 8 s', '5 s cooldown, carry limit 2'],
+  ['Recon Pigeon', 'Marks enemies for the whole team for 10 s', 'Can be shot down, 30 s cooldown'],
+  ['Medical Crate', 'Heals the team from a 200 HP pool', 'Pool runs out, 2 s to deploy'],
+  ['Recon Drone', 'Tracks enemies for 60 s', 'Only reveals within 50 units, 30 s cooldown'],
+  ['Artillery Strike', 'Clears a large area, punishes groups', 'Needs a thrown smoke signal, 20,000 coins'],
+  ['Bomber Run', 'Bombs a long corridor', 'Narrow strip, needs a thrown smoke signal'],
+  ['Paratrooper Deployment', 'Four AI soldiers fight for you', '5 s delay + 8 s descent, can be shot while landing'],
+  ['Juggernaut', '1,000 armor + 300 HP and an LMG', '−57% speed, no sprint or abilities']
 ];
 
 // ---------- open questions shown at the bottom of the page ----------
@@ -191,8 +361,11 @@ window.BB_PROPOSED_FLAGS = [
   '<b>Vest math:</b> limb damage of 150 kills a 150 HP player (100 + 50 vest). If vest wearers should survive a limb shot, limb damage needs to be under 150 (e.g. ×0.45 = 135).',
   '<b>Flamethrower range:</b> the brief said keep damage within 10 – 15, but the table drops to 5 at range 20. Fine if long range should be weak, otherwise raise the last two steps.',
   '<b>"Anti-tank" vs 30 tank damage:</b> a 10% tank multiplier makes the name odd. The Landmine and Rocket Launcher are the real tank answers.',
-  '<b>Unlock levels and prices</b> are not decided for any of these yet.'
+  '<b>Unlock levels and prices</b> are not decided for the weapons and gear above. The consumables have coin prices; the Juggernaut\'s 20,000 is still a proposal.',
+  '<b>Consumable rarity:</b> the brief calls the Sarsaparilla Soda and Medical Crate "Uncommon", which is not on the Common / Rare / Epic / Legendary scale, so they show as Common. The Recon Drone, Artillery Strike and Bomber Run have no rarity yet.',
+  '<b>Artillery Strike and Bomber Run</b> have no damage, blast radius, shell or bomb count, duration or cooldown yet, only price and how they are called in.'
 ];
 
 // ---------- coming next (not specified yet) ----------
-window.BB_PROPOSED_NEXT = ['Artillery Strike', 'Bomber Run', 'Recon Drone'];
+// Artillery Strike, Bomber Run and Recon Drone moved up to the Consumables section.
+window.BB_PROPOSED_NEXT = [];
